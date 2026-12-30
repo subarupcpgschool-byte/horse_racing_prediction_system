@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org"><head th:fragment="head(title)"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="${title}+' | Racing Forecast'">Racing Forecast</title><link rel="stylesheet" th:href="@{/app.css}"></head><body>
+<aside th:fragment="sidebar(active)" class="sidebar"><a class="brand" th:href="@{/}"><span class="brand-mark">RF</span><span>Racing Forecast<small>競馬予想システム</small></span></a><nav>
+<a th:href="@{/}" th:classappend="${active=='dashboard'}?'active':''"><span>▦</span> ダッシュボード</a>
+<a th:href="@{/schedule}" th:classappend="${active=='schedule'}?'active':''"><span>▤</span> 開催スケジュール</a></nav><div class="sidebar-foot">日本時間（JST）<br>PostgreSQL · 競馬データ</div></aside>
+</body></html>

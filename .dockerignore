@@ -1,0 +1,7 @@
+.gradle
+build
+.git
+.env
+.env.*
+feed
+**/application-local.properties

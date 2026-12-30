@@ -1,0 +1,1 @@
+[{"raceKey":"TEST-R1","raceDate":"2026-12-31","racecourse":"テスト競馬場","raceNumber":1,"raceName":"架空の動作確認レース","surface":"芝","distanceM":1800,"going":null,"startAt":"2026-12-31T01:00:00Z","status":"SCHEDULED","entries":[{"horseKey":"TEST-H1","frameNumber":1,"horseNumber":1,"jockey":"架空騎手","trainer":null,"carriedWeight":55.0,"status":"ENTERED"}]}]
