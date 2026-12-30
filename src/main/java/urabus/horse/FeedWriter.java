@@ -16,12 +16,12 @@ public class FeedWriter {
     @Transactional
     public int horses(Feed.Horse[] rows){
         for(var h:rows) db.update("""
-          INSERT INTO racing_app.horses(provider,horse_key,name,sex,birth_year,registered_on,sire_name,dam_name,legacy_horse_id)
-          VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(provider,horse_key) DO UPDATE SET
+          INSERT INTO racing_app.horses(provider,horse_key,name,sex,birth_year,registered_on,sire_name,dam_name,legacy_horse_id,retired)
+          VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(provider,horse_key) DO UPDATE SET
           name=excluded.name,sex=COALESCE(excluded.sex,horses.sex),birth_year=COALESCE(excluded.birth_year,horses.birth_year),
           registered_on=COALESCE(excluded.registered_on,horses.registered_on),sire_name=COALESCE(excluded.sire_name,horses.sire_name),
-          dam_name=COALESCE(excluded.dam_name,horses.dam_name),legacy_horse_id=COALESCE(excluded.legacy_horse_id,horses.legacy_horse_id),updated_at=now()
-          """,p(),required(h.horseKey()),required(h.name()),h.sex(),h.birthYear(),h.registeredOn(),h.sireName(),h.damName(),h.legacyHorseId());
+          dam_name=COALESCE(excluded.dam_name,horses.dam_name),legacy_horse_id=COALESCE(excluded.legacy_horse_id,horses.legacy_horse_id),retired=COALESCE(excluded.retired,horses.retired),updated_at=now()
+          """,p(),required(h.horseKey()),required(h.name()),h.sex(),h.birthYear(),h.registeredOn(),h.sireName(),h.damName(),h.legacyHorseId(),h.retired());
         return rows.length;
     }
     @Transactional

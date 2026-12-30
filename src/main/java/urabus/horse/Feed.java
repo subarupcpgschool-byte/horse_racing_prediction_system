@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 public final class Feed {
     public record Horse(String horseKey,String name,String sex,Integer birthYear,LocalDate registeredOn,
-                        String sireName,String damName,Long legacyHorseId) {}
+                        String sireName,String damName,Long legacyHorseId,Boolean retired) {}
     public record Race(String raceKey,LocalDate raceDate,String racecourse,int raceNumber,String raceName,
                        String surface,Integer distanceM,String going,Instant startAt,String status,List<Entry> entries,List<Odds> odds) {}
     public record Entry(String horseKey,Integer frameNumber,Integer horseNumber,String jockey,String trainer,

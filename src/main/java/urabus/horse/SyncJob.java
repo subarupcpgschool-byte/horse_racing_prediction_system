@@ -15,9 +15,9 @@ public class SyncJob {
     public static final ZoneId JST=ZoneId.of("Asia/Tokyo");
     private static final Logger log=LoggerFactory.getLogger(SyncJob.class);
     private final DataSource ds; private final JdbcTemplate db; private final SyncSettings cfg;
-    private final FeedClient client; private final FeedWriter writer;
-    SyncJob(DataSource ds,JdbcTemplate db,SyncSettings cfg,FeedClient client,FeedWriter writer){
-        this.ds=ds;this.db=db;this.cfg=cfg;this.client=client;this.writer=writer;
+    private final FeedClient client; private final FeedWriter writer; private final HorseListRepository horseList;
+    SyncJob(DataSource ds,JdbcTemplate db,SyncSettings cfg,FeedClient client,FeedWriter writer,HorseListRepository horseList){
+        this.ds=ds;this.db=db;this.cfg=cfg;this.client=client;this.writer=writer;this.horseList=horseList;
     }
     @Scheduled(cron="${racing.sync.cron}",zone="Asia/Tokyo")
     public void scheduled(){ if(cfg.enabled()) run(); }
@@ -50,6 +50,7 @@ public class SyncJob {
                 task("SCHEDULE",()->writer.races(client.fetch("races",from,next,Feed.Race[].class),from,next));
                 task("RESULTS",()->writer.results(client.fetch("results",from,today,Feed.Result[].class),from,today));
                 task("TOMORROW_ODDS",()->writer.odds(client.fetch("odds",tomorrow,tomorrow,Feed.Odds[].class),tomorrow));
+                task("HORSE_STATS",()->{horseList.refresh();return 1;});
             }finally{ s.execute("SELECT pg_advisory_unlock(821684923)"); }
         }catch(SQLException e){log.error("Sync lock/database error: {}",e.getSQLState());}
     }
