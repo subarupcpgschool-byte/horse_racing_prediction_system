@@ -43,3 +43,6 @@ out/
 application-local.properties
 feed/
 *.log
+
+# Do not commit exported project ZIPs into the project itself.
+/springboot_horse*.zip

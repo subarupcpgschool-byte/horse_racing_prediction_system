@@ -138,7 +138,7 @@ Linux/macOSでは ./gradlew clean test bootWar を実行します。
 
 ### パッケージ移行・起動エラー修正
 - 全Javaソースとテストを urabus.horse に移行しました。
-- 起動クラスに @EnableConfigurationProperties(SyncSettings.class) を明示して、
+- 専用設定クラス SyncSettingsConfiguration に @EnableConfigurationProperties(SyncSettings.class) を明示して、
   racing.sync.* の設定をSyncSettingsレコードへ登録・バインドします。
 - Gradle の mainClass を urabus.horse.HorseRacingPredictionSystemApplication に明示しました。
 - 旧パッケージを残さないよう、古いプロジェクトに単純に上書きせず新しいフォルダーへ展開してください。
@@ -153,3 +153,17 @@ Linux/macOSでは ./gradlew clean test bootWar を実行します。
   DBパスワードは前述の HORSE_DB_PASSWORD を指定してください。
 - SyncSettingsが1個だけ登録されて設定が正しくバインドされ、FeedClientが生成されることを検査するテストを追加しました。
   JDK 25とGradle本体がないこの作業環境ではビルド・テスト実行は未実施です。
+
+### 最新基準ソース（2026-12-30）
+この版はユーザー提供の springboot_horse(2).zip を基準にしています。従来の RacingForecast や旧 springboot_horse.zip は基準にしません。
+実際のパッケージは urabus.horse のみです。添付内に混在していた旧プロジェクトのZIPを除去し、再混入を .gitignore で防ぎます。
+SyncSettingsConfiguration を独立した設定クラスとし、設定プロパティ登録を1箇所に統一しました。
+従来のメインクラス・Gradle mainClass・DB設定・WAR形式・実装済み画面・日次処理は維持しています。
+旧 com.example.demo のエラーが引き続き出る場合は、古いプロジェクト／起動構成を参照しているため、新しいフォルダーに本ZIPを展開し、IDEで Gradle を再読み込みしてから urabus.horse.HorseRacingPredictionSystemApplication を実行してください。
+```powershell
+.\gradlew.bat --stop
+.\gradlew.bat clean test --tests urabus.horse.SyncSettingsConfigurationTest
+.\gradlew.bat bootRun
+```
+SyncSettingsConfigurationTest は外部DBや競馬データ取得元に接続せず、設定値のバインドのみを確認します。
+本環境ではJDK 25及びGradle本体がないため実ビルド・テストは未実施です。

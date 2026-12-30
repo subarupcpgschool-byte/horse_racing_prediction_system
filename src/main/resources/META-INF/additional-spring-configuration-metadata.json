@@ -1,0 +1,52 @@
+{"properties": [
+  {
+    "name": "spring.datasource.horse-db.url",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.url'"
+  },
+  {
+    "name": "spring.datasource.horse-db.username",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.username'"
+  },
+  {
+    "name": "spring.datasource.horse-db.password",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.password'"
+  },
+  {
+    "name": "spring.datasource.horse-db.generate-unique-name",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.generate-unique-name'"
+  },
+  {
+    "name": "spring.datasource.horse-db.driver-class-name",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.driver-class-name'"
+  },
+  {
+    "name": "spring.datasource.horse-db.hikari.pool-name",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.hikari.pool-name'"
+  },
+  {
+    "name": "spring.datasource.horse-db.hikari.maximum-pool-size",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.hikari.maximum-pool-size'"
+  },
+  {
+    "name": "spring.datasource.horse-db.hikari.minimum-idle",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.hikari.minimum-idle'"
+  },
+  {
+    "name": "spring.datasource.horse-db.hikari.connection-timeout",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.hikari.connection-timeout'"
+  },
+  {
+    "name": "spring.datasource.horse-db.hikari.connection-init-sql",
+    "type": "java.lang.String",
+    "description": "A description for 'spring.datasource.horse-db.hikari.connection-init-sql'"
+  }
+]}
