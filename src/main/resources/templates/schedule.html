@@ -1,7 +1,36 @@
 <!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{layout :: head('開催スケジュール')}"></head><body><aside th:replace="~{layout :: sidebar('schedule')}"></aside><main>
-<header class="page-header"><div><p class="eyebrow">開催情報</p><h1>競馬開催スケジュール</h1><p class="muted">開催日を指定してレースと出馬表を確認できます。</p></div></header>
-<section class="panel"><div class="toolbar"><a class="button secondary" th:href="@{/schedule(date=${prev})}">← 前週</a><form method="get" th:action="@{/schedule}"><label for="date">開始日</label><input id="date" type="date" name="date" th:value="${date}" required><button type="submit">表示</button></form><a class="button secondary" th:href="@{/schedule(date=${next})}">翌週 →</a></div><p class="muted" th:text="${date}+' 〜 '+${end}+' / '+${races.size()}+' レース'"></p>
+<header class="page-header"><div><p class="eyebrow">開催情報</p><h1>競馬開催スケジュール</h1><p class="muted">月・週単位で開催レースと出馬表を確認できます。</p></div></header>
+<section class="panel">
+<div class="schedule-toolbar">
+    <div class="schedule-period">
+        <div class="schedule-switch" aria-label="表示単位">
+            <a th:href="@{/schedule(view='month',date=${anchor})}" th:classappend="${view=='month'}?'active':''" th:attr="aria-current=${view=='month'?'page':null}">月表示</a>
+            <a th:href="@{/schedule(view='week',date=${anchor})}" th:classappend="${view=='week'}?'active':''" th:attr="aria-current=${view=='week'?'page':null}">週表示</a>
+        </div>
+        <a class="button secondary" th:href="@{/schedule(view=${view},date=${today})}" th:text="${view=='month'?'今月':'今週'}"></a>
+    </div>
+    <form class="schedule-date-form" method="get" th:action="@{/schedule}">
+        <input type="hidden" name="view" th:value="${view}">
+        <label for="date">基準日</label>
+        <input id="date" type="date" name="date" th:value="${anchor}" required>
+        <button type="submit">表示</button>
+    </form>
+</div>
+<div class="schedule-navigation">
+    <a class="button secondary" th:href="@{/schedule(view=${view},date=${prev})}" th:text="${view=='month'?'← 前月':'← 前週'}"></a>
+    <div class="schedule-range">
+        <h2 th:if="${view=='month'}" th:text="|${date.year}年${date.monthValue}月|"></h2>
+        <h2 th:if="${view=='week'}" th:text="|${date} ～ ${end}|"></h2>
+        <p class="muted" th:text="|${date} ～ ${end} / ${races.size()} レース|"></p>
+    </div>
+    <a class="button secondary" th:href="@{/schedule(view=${view},date=${next})}" th:text="${view=='month'?'次月 →':'翌週 →'}"></a>
+</div>
 <div class="meetingchips"><div th:each="m:${meetings}"><strong th:text="${m.racecourse}"></strong><small th:text="${m.race_date}+' ・ '+${m.race_count}+'R'"></small></div></div>
 <div class="empty" th:if="${races.isEmpty()}"><b>登録済みレースがありません</b><p>取得元の収録状況を確認してください。</p></div>
-<div class="tablewrap" th:unless="${races.isEmpty()}"><table><thead><tr><th>開催日</th><th>競馬場</th><th>R</th><th>レース名</th><th>コース</th><th>馬場</th><th>状態</th><th></th></tr></thead><tbody><tr th:each="r:${races}"><td th:text="${r.race_date}"></td><td th:text="${r.racecourse}"></td><td th:text="${r.number?:'—'}"></td><td><b th:text="${r.name?:'名称未登録'}"></b></td><td th:text="${(r.surface?:'—')+' '+(r.distance?:'—')}"></td><td th:text="${r.going?:'—'}"></td><td><span class="status" th:text="${r.status=='FINAL'?'結果あり':r.status=='CANCELLED'?'中止':'予定'}"></span></td><td><a th:href="@{/race/{origin}/{id}(origin=${r.origin},id=${r.id})}">詳細 →</a></td></tr></tbody></table></div></section>
-</main></body></html>
+<div class="tablewrap" th:unless="${races.isEmpty()}"><table><thead><tr><th>開催日</th><th>競馬場</th><th>R</th><th>レース名</th><th>コース</th><th>馬場</th><th>状態</th><th></th></tr></thead><tbody><tr th:each="r:${races}"><td th:text="${r.race_date}"></td><td><span th:text="${r.racecourse}"></span><small class="subtext" th:if="${r.origin=='NAR'}">地方競馬</small></td><td th:text="${r.number?:'—'}"></td><td><b th:text="${r.display_name}"></b><small class="subtext" th:unless="${r.name_verified}">正式名称未収録</small></td><td th:text="${(r.surface?:'—')+' '+(r.distance?:'—')}"></td><td th:text="${r.going?:'—'}"></td><td><span class="status" th:text="${r.status=='FINAL'?'結果あり':r.status=='CANCELLED'?'中止':'予定'}"></span></td><td><a class="race-detail-link" th:href="@{/race/{origin}/{id}(origin=${r.origin},id=${r.id},view=${view},date=${anchor})}">詳細 →</a></td></tr></tbody></table></div></section>
+<section th:replace="~{jra-calendar :: calendar}"></section>
+<dialog class="race-modal" id="race-modal" aria-label="レース詳細">
+    <div class="race-modal-bar"><strong>レース詳細</strong><button type="button" class="button secondary race-modal-close">閉じる ×</button></div>
+    <div class="race-modal-body" id="race-modal-body"></div>
+</dialog>
+</main><script defer th:src="@{/race-detail.js}"></script></body></html>

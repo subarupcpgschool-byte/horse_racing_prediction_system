@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{layout :: head('地方競馬データ取得')}"></head><body><aside th:replace="~{layout :: sidebar('nar')}"></aside><main>
+<header class="page-header"><div><p class="eyebrow">NAR 公式データ</p><h1>地方競馬データ取得</h1><p class="muted">1998年1月以降の月別データを取り込みます。</p></div><a class="button secondary" th:href="@{/nar}">更新</a></header>
+<section class="panel"><div class="panelhead"><h2>取得状況</h2><span class="status" th:text="${running?'実行中':'待機中'}"></span></div>
+<p th:text="${message}"></p><p th:if="${notice}" class="notice" th:text="${notice}"></p>
+<p th:text="|登録レース ${totals.races}件 / 確定 ${totals.finals}件 / ${totals.first_date?:'—'} ～ ${totals.last_date?:'—'}|"></p>
+<p class="muted" th:text="${enabled?'自動更新：毎日3時（既定）':'自動更新：停止中（環境変数 NAR_SYNC_ENABLED=true で有効）'}"></p>
+<form method="post" th:action="@{/nar/start}" class="form">
+<div class="row"><label>開始月 <input type="month" name="from" min="1998-01" th:max="${through}" th:value="${from}" required></label>
+<label>終了月 <input type="month" name="through" min="1998-01" th:value="${through}" th:max="${through}" required></label></div>
+<label><input type="checkbox" name="odds" value="true" checked> 単勝確定オッズも取得（2026年3月以降）</label>
+<label><input type="checkbox" name="force" value="true"> 完了済み月も再取得する</label>
+<label><input type="checkbox" name="accepted" value="true" required> <a href="https://www.keiba.go.jp/terms.html" target="_blank" rel="noopener">NAR利用規約</a>を確認した</label>
+<p class="muted">完了済み月はスキップします。開始・終了月を変更しない場合は1998年から当月まで取得します。取得・解析・登録に失敗した月は失敗として記録し、対象期間の後続月へ進みます。レースとオッズはそれぞれ独立して取得します。失敗した月は次回実行時に再取得します。</p>
+<button type="submit" th:disabled="${running}">過去データ取得・再開</button>
+</form>
+<form method="post" th:action="@{/nar/stop}" th:if="${running}"><button class="button secondary" type="submit">月の処理後に停止</button></form>
+<form method="post" th:action="@{/nar/rebuild}"><button class="button secondary" type="submit" th:disabled="${running}">期待値・一覧を再集計</button></form></section>
+<section class="panel"><h2>月別取込履歴</h2><div class="tablewrap"><table><thead><tr><th>対象月</th><th>種別</th><th>状態</th><th>件数</th><th>更新日時</th><th>備考</th></tr></thead>
+<tbody><tr th:each="p:${progress}"><td th:text="${p.month_start}"></td><td th:text="${p.kind=='RACE'?'レース':'単勝オッズ'}"></td><td th:text="${p.status}"></td><td th:text="${p.records}"></td><td th:text="${p.updated_at}"></td><td th:text="${p.message?:'—'}"></td></tr></tbody></table></div>
+</section></main></body></html>

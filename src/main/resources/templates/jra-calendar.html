@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="calendar" class="panel" th:if="${jraMode or !jraEvents.isEmpty()}">
+    <div class="panelhead"><h2>JRA公式 開催・重賞予定</h2><a href="https://www.jra.go.jp/keiba/calendar/" target="_blank" rel="noopener noreferrer">JRA公式サイト →</a></div>
+    <p class="muted">公式カレンダーの予定です。個別レース番号・出馬表・オッズ・結果は含まれません。中止等による変更は公式サイトでご確認ください。</p>
+    <div class="empty" th:if="${jraEvents.isEmpty()}">
+        <b>この期間の公式カレンダー情報は未収録、または予定がありません。</b>
+        <p><a th:href="@{/#annual-import}">年間開催情報を取得する →</a></p>
+    </div>
+    <div class="tablewrap" th:unless="${jraEvents.isEmpty()}"><table><thead><tr><th>開催日</th><th>競馬場</th><th>種類</th><th>開催・重賞名</th></tr></thead>
+    <tbody><tr th:each="e:${jraEvents}"><td th:text="${e.event_date}"></td><td th:text="${e.racecourse?:'—'}"></td><td th:text="${e.event_type=='MEETING'?'開催':'重賞'}"></td><td th:text="${e.event_name}"></td></tr></tbody></table></div>
+</section></body></html>

@@ -2,5 +2,8 @@
 <aside th:fragment="sidebar(active)" class="sidebar"><a class="brand" th:href="@{/}"><span class="brand-mark">RF</span><span>Racing Forecast<small>競馬予想システム</small></span></a><nav>
 <a th:href="@{/}" th:classappend="${active=='dashboard'}?'active':''"><span>▦</span> ダッシュボード</a>
 <a th:href="@{/schedule}" th:classappend="${active=='schedule'}?'active':''"><span>▤</span> 開催スケジュール</a>
-<a th:href="@{/horses}" th:classappend="${active=='horses'}?'active':''"><span>♘</span> 競走馬一覧</a></nav><div class="sidebar-foot">日本時間（JST）<br>PostgreSQL · 競馬データ</div></aside>
+<a th:href="@{/horses}" th:classappend="${active=='horses'}?'active':''"><span>♘</span> 競走馬一覧</a>
+<a th:href="@{/jockeys}" th:classappend="${active=='jockeys'}?'active':''"><span>♞</span> 騎手一覧</a>
+<a th:href="@{/nar}" th:classappend="${active=='nar'}?'active':''"><span>⇩</span> 地方競馬データ取得</a>
+<a th:href="@{/settings}" th:classappend="${active=='settings'}?'active':''"><span>⚙</span> 設定</a></nav><div class="sidebar-foot">日本時間（JST）<br>PostgreSQL · 競馬データ</div></aside>
 </body></html>

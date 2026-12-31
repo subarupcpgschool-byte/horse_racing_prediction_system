@@ -31,7 +31,8 @@
                 </div>
             </div>
             <div class="horse-filter-actions">
-                <label class="horse-check"><input type="checkbox" name="includeRetired" value="true" th:checked="${includeRetired}"> 引退馬を含む</label>
+                <div class="list-checks"><label class="horse-check"><input type="checkbox" name="includeRetired" value="true" th:checked="${includeRetired}"> 引退馬を含む</label>
+                <label class="horse-check"><input type="checkbox" name="includeOverseas" value="true" th:checked="${includeOverseas}"> 海外馬を含む</label></div>
                 <div><button type="submit">検索</button> <a class="button secondary" th:href="@{/horses}">リセット</a></div>
             </div>
         </form>
@@ -44,10 +45,12 @@
         <div class="empty" th:if="${result.rows().isEmpty()}">条件に一致する競走馬がありません。</div>
         <div class="tablewrap" th:unless="${result.rows().isEmpty()}">
             <table class="horse-table">
-                <thead><tr><th>馬名</th><th>勝率</th><th>出馬数</th><th>勝利数</th><th>年齢</th><th>最新馬体重</th><th>期待値</th><th>これまでの騎手</th></tr></thead>
+                <thead><tr><th>馬名</th><th>勝率</th><th>出馬数</th><th>勝利数</th><th>年齢</th><th>最新馬体重</th><th>期待値</th><th>得意距離（上位3順位）</th><th>これまでの騎手</th></tr></thead>
                 <tbody>
                     <tr th:each="horse : ${result.rows()}">
                         <td><strong class="horse-name" th:text="${horse.name}"></strong>
+                            <small class="subtext" th:if="${horse.competition=='NAR'}">地方競馬</small>
+                            <small class="subtext" th:text="${horse.overseas == null ? '登録元不明' : (horse.overseas ? '海外データ' : '国内データ')}"></small>
                             <small class="subtext" th:text="${horse.retired == null ? '引退状況未確認' : (horse.retired ? '引退・登録抹消' : '現役（確認済み）')}"></small>
                         </td>
                         <td class="numeric" th:text="${horse.win_rate == null ? '—' : #numbers.formatDecimal(horse.win_rate,1,1)+'%'}"></td>
@@ -60,24 +63,27 @@
                         <td class="numeric">
                             <span class="score" th:if="${horse.expectation != null}" th:text="${#numbers.formatDecimal(horse.expectation,1,2)}"></span>
                             <span th:if="${horse.expectation == null}">—</span>
-                            <small class="subtext" th:if="${horse.expectation != null}" th:text="|合計 ${horse.total_score}点 / ${horse.scored_runs}走|"></small>
+                            <small class="subtext" th:if="${horse.race_average != null}" th:text="|レース平均 ${#numbers.formatDecimal(horse.race_average,1,2)}点 / ${horse.scored_runs}走|"></small>
+                            <small class="subtext" th:if="${horse.race_average == null}">レース得点未集計</small>
+                            <small class="subtext" th:text="${horse.age_points==null?'年齢点 —':'年齢点 '+horse.age_points+'点'}"></small>
                         </td>
+                        <td class="jockey-list" th:text="${horse.preferred_distances?:'未集計'}"></td>
                         <td class="jockey-list" th:text="${horse.jockeys ?: '—'}"></td>
                     </tr>
                 </tbody>
             </table>
         </div>
         <nav class="horse-pagination" aria-label="ページ切り替え" th:if="${result.pageCount()>1}">
-            <a th:if="${result.page()>1}" th:href="@{/horses(q=${q},includeRetired=${includeRetired},sort=${sort},direction=${direction},page=1)}" class="page-link">最初</a>
-            <a th:if="${result.page()>1}" th:href="@{/horses(q=${q},includeRetired=${includeRetired},sort=${sort},direction=${direction},page=${result.page()-1})}" class="page-link">前へ</a>
+            <a th:if="${result.page()>1}" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=1)}" class="page-link">最初</a>
+            <a th:if="${result.page()>1}" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=${result.page()-1})}" class="page-link">前へ</a>
             <th:block th:each="p : ${pages}">
                 <span th:if="${p==result.page()}" class="page-link current" aria-current="page" th:text="${p}"></span>
-                <a th:unless="${p==result.page()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},sort=${sort},direction=${direction},page=${p})}" th:text="${p}"></a>
+                <a th:unless="${p==result.page()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=${p})}" th:text="${p}"></a>
             </th:block>
-            <a th:if="${result.page()<result.pageCount()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},sort=${sort},direction=${direction},page=${result.page()+1})}">次へ</a>
-            <a th:if="${result.page()<result.pageCount()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},sort=${sort},direction=${direction},page=${result.pageCount()})}">最後</a>
+            <a th:if="${result.page()<result.pageCount()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=${result.page()+1})}">次へ</a>
+            <a th:if="${result.page()<result.pageCount()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=${result.pageCount()})}">最後</a>
         </nav>
-        <p class="footnote muted">勝率は確認できた出走の勝利数÷出馬数。期待値は「出馬数−順位」の平均（失格は−1点）。頭数・着順が不明のレースは平均の対象外です。引退状況未確認の馬は除外しません。年齢は出生年から算出した推定値を含みます。</p>
+        <p class="footnote muted">勝率は確認できた出走の勝利数÷出馬数。期待値はレース得点平均＋今年の年齢点。レース点は（出走頭数−順位）×順位係数（1着8・2着5・3着3・その他1）、失格−20点。年齢点は0歳10、1歳15、2歳18、3歳25、4歳20、以降1歳ごとに−2点。得意距離は距離別の（出走頭数−順位）累計の上位3順位（同点同順位）。対象レースが前後250mなら倍率を適用します。引退状況や登録元が未確認の馬は除外しません。国内・海外は登録元で分類し、出生国とは異なる場合があります。年齢は出生年から算出した推定値を含みます。</p>
     </section>
 </main>
 </body>

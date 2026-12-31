@@ -20,8 +20,8 @@ INSERT INTO horse_racing.horses VALUES
 INSERT INTO horse_racing.races VALUES
 (1,4,'2021-01-01','中山','1'),(2,4,'2021-01-02','中山','1'),
 (3,2,'2021-01-03','中山','1'),(4,4,'2021-01-04','中山','1');
--- Race 1 has three actual starters (D scratched). A=2 points, B=1, C=-1.
--- Race 2 has two starters, A=0, C=1.
+-- Race 1 has three actual starters (D scratched). A=16 points, B=5, C=-20.
+-- Race 2 has two starters, A=0, C=8.
 -- Race 3 is a partial historical dataset: rank score must be NULL.
 -- Race 4 has an ambiguous result: no position score.
 INSERT INTO horse_racing.race_results VALUES
@@ -42,27 +42,30 @@ INSERT INTO racing_app.entries(provider,race_key,horse_key,jockey,status) VALUES
 INSERT INTO racing_app.results(provider,race_key,horse_key,finish_raw,body_weight) VALUES
 ('test','mirror','a','1',450),('test','mirror','b','2',440),('test','mirror','c','DSQ',430),
 ('test','new','extra','DSQ',470),('test','new','other','1',480);
+ALTER TABLE horse_racing.races ADD COLUMN distance_raw text;
+UPDATE horse_racing.races SET distance_raw=CASE race_id WHEN 1 THEN '1600m' WHEN 2 THEN '1800' ELSE '2000' END;
+UPDATE racing_app.races SET distance_m=CASE race_key WHEN 'mirror' THEN 1600 ELSE 2400 END;
 \ir ../src/main/resources/horse-list-schema.sql
 DO $$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats WHERE identity_key='H:1'
-     AND starts=4 AND wins=2 AND win_rate=50 AND total_score=2 AND scored_runs=2 AND expectation=1
+ IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats_v5 WHERE identity_key='H:1'
+     AND starts=4 AND wins=2 AND win_rate=50 AND total_score=16 AND scored_runs=2 AND race_average=8 AND expectation=8+age_points AND preferred_distances='1位: 1600m (2点) / 2位: 1800m (0点)'
      AND body_weight=460 AND body_weight_date='2021-01-02' AND jockeys LIKE '%騎手A%' AND jockeys LIKE '%騎手E%') THEN
    RAISE EXCEPTION 'A stats mismatch';
  END IF;
- IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats WHERE identity_key='H:3' AND starts=2 AND total_score=0 AND scored_runs=2 AND expectation=0) THEN
+ IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats_v5 WHERE identity_key='H:3' AND starts=2 AND total_score=-12 AND scored_runs=2 AND race_average=-6 AND expectation=-6+age_points) THEN
    RAISE EXCEPTION 'C disqualification mismatch';
  END IF;
- IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats WHERE identity_key='H:2' AND retired=true) THEN
+ IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats_v5 WHERE identity_key='H:2' AND retired=true) THEN
    RAISE EXCEPTION 'Retirement mismatch';
  END IF;
- IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats WHERE name='Live DQ' AND retired=true AND starts=1 AND wins=0 AND expectation=-1) THEN
+ IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats_v5 WHERE name='Live DQ' AND retired=true AND starts=1 AND wins=0 AND expectation=-20) THEN
    RAISE EXCEPTION 'Live DQ mismatch';
  END IF;
- IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats WHERE name='Live rank' AND retired=false AND starts=1 AND wins=1 AND expectation=1) THEN
+ IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats_v5 WHERE name='Live rank' AND retired=false AND starts=1 AND wins=1 AND expectation=8) THEN
    RAISE EXCEPTION 'Live rank mismatch';
  END IF;
- IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats WHERE identity_key='H:4' AND starts=0 AND win_rate IS NULL AND expectation IS NULL) THEN
+ IF NOT EXISTS (SELECT 1 FROM racing_app.horse_list_stats_v5 WHERE identity_key='H:4' AND starts=0 AND win_rate IS NULL AND race_average IS NULL AND expectation=age_points) THEN
    RAISE EXCEPTION 'Scratched race mismatch';
  END IF;
 END $$;

@@ -1,11 +1,72 @@
 <!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{layout :: head('ダッシュボード')}"></head><body><aside th:replace="~{layout :: sidebar('dashboard')}"></aside>
 <main><header class="page-header"><div><p class="eyebrow" th:text="${today}">日付</p><h1>ダッシュボード</h1><p class="muted">直近の開催予定とデータ更新状況</p></div><a class="button" th:href="@{/schedule}">開催スケジュール →</a></header>
-<div class="notice" th:if="${!syncEnabled}"><strong>外部データ取得は未設定です。</strong> 既存の履歴DBを表示しています。更新を有効にするには取得元の設定が必要です。</div>
-<section class="summary"><article><span>今後7日間の開催日・競馬場</span><b th:text="${meetings.size()}">0</b><small>登録済みの開催数</small></article><article><span>登録レース数</span><b th:text="${raceCount}">0</b><small>今後7日間</small></article><article><span>開催競馬場</span><b th:text="${courseCount}">0</b><small>登録済みの開催地</small></article><article><span>日次更新</span><b class="smallvalue" th:text="${syncEnabled?'有効':'停止中'}"></b><small>毎日 00:00（JST）</small></article></section>
+<div class="notice" th:if="${!syncEnabled}"><strong>定期処理は無効です。</strong> 既存の履歴DBを表示しています。手動取得は取得元が設定されていれば実行できます。</div>
+<section class="summary"><article><span>今後7日間の開催日・競馬場</span><b th:text="${meetings.size()}">0</b><small>登録済みの開催数</small></article><article><span>登録レース数</span><b th:text="${raceCount}">0</b><small>今後7日間</small></article><article><span>開催競馬場</span><b th:text="${courseCount}">0</b><small>登録済みの開催地</small></article><article><span>定期更新</span><b class="smallvalue" th:text="${syncScheduleEnabled?'有効':'停止中'}"></b><small>日本時間（JST）</small></article></section>
 <section class="panel"><div class="panelhead"><div><h2>直近1週間の競馬開催</h2><p class="muted" th:text="${today}+' 〜 '+${end}"></p></div><a th:href="@{/schedule}">全レースを見る →</a></div>
 <div class="empty" th:if="${meetings.isEmpty()}"><b>期間内の開催データがありません</b><p>未収録の可能性があります。開催がないことを示すものではありません。</p><a th:href="@{/schedule(date='2026-05-17')}">過去の収録日を確認 →</a></div>
 <div class="tablewrap" th:unless="${meetings.isEmpty()}"><table><thead><tr><th>開催日</th><th>競馬場</th><th>レース数</th><th>結果確定</th><th>予定</th></tr></thead><tbody><tr th:each="r:${meetings}"><td th:text="${r.race_date}"></td><td><a th:href="@{/schedule(date=${r.race_date})}" th:text="${r.racecourse}"></a></td><td th:text="${r.race_count}"></td><td th:text="${r.final_count}"></td><td th:text="${r.scheduled_count}"></td></tr></tbody></table></div></section>
-<div class="two"><section class="panel"><div class="panelhead"><h2>自動更新状況</h2><span class="muted">00:00 / JST</span></div>
-<div class="job" th:each="t:${ {'HORSES','SCHEDULE','RESULTS','TOMORROW_ODDS','HORSE_STATS'} }"><div><b th:text="${t=='HORSES'?'馬マスタ':t=='SCHEDULE'?'開催・出馬情報':t=='RESULTS'?'レース結果':t=='TOMORROW_ODDS'?'翌日オッズ':'競走馬集計'}"></b><div th:each="j:${jobs}" th:if="${j.task==t}"><small th:text="${j.status}+' ・ '+${j.records}+'件'"></small><small class="muted" th:if="${j.message!=null}" th:text="${j.message}"></small></div><small th:if="${jobs.isEmpty()}">実行記録なし</small></div><span class="dot" th:classappend="${syncEnabled}?'enabled':''"></span></div>
+<section th:replace="~{jra-calendar :: calendar}"></section>
+<section class="panel annual-panel" id="annual-import">
+    <div class="panelhead"><h2>年間開催情報の手動取得</h2><a th:href="@{/settings}">取得元設定</a></div>
+    <p class="muted" th:text="${jraMode?'JRA公式の開催日・重賞カレンダーと指定年の公開済み全レース詳細を登録・更新します。':'指定年の1月1日〜12月31日の開催・レース情報を取得し、登録・更新します。'}"></p>
+    <p class="muted" th:if="${jraMode}">過去のレース結果・出走馬・騎手・枠馬番・距離・タイム・単勝オッズを取得します。開始月・終了月を選択して未取得期間だけ取得できます。通信上限で中断した場合は同じ年・開始月・終了月で再実行すると続きから取得します。未公開情報は取得できません。</p>
+    <div class="notice" th:if="${annualNotice!=null}" th:classappend="${annualNoticeError}?'annual-error':''" th:text="${annualNotice}" role="status"></div>
+    <form class="annual-form" id="annual-form" method="post" th:action="@{/sync/annual}">
+        <label for="annual-year">対象年</label>
+        <input type="number" id="annual-year" name="year" th:min="${annualMinYear}" th:max="${annualMaxYear}" th:value="${annualSelectedYear}" required>
+        <label for="annual-from-month">開始月</label>
+        <select name="fromMonth" id="annual-from-month" required>
+            <option th:each="month : ${#numbers.sequence(1,12)}" th:value="${month}" th:text="|${month}月|" th:selected="${month == annualFromMonth}"></option>
+        </select>
+        <label for="annual-to-month">終了月</label>
+        <select name="toMonth" id="annual-to-month" required>
+            <option th:each="month : ${#numbers.sequence(1,12)}" th:value="${month}" th:text="|${month}月|" th:selected="${month == annualToMonth}"></option>
+        </select>
+        <button type="submit" id="annual-start" th:disabled="${annualRunning or !annualConfigured}">指定期間を取得・更新</button>
+    </form>
+    <form th:if="${jraMode}" method="post" th:action="@{/sync/jra/recent}" class="annual-form">
+        <button type="submit" th:disabled="${annualRunning}">JRA直近詳細を取得・更新</button>
+    </form>
+    <p class="muted" th:if="${jraMode}">直近最大14日間の結果、公開済み出馬表、翌日単勝オッズ、若手・引退騎手一覧を取り込みます。</p>
+    <p class="muted" th:unless="${annualConfigured}">外部取得元が未設定です。<a th:href="@{/settings}">設定画面で取得元を指定</a>してください。</p>
+    <div id="annual-status-container" th:attr="data-status-url=@{/sync/annual/status},data-configured=${annualConfigured}" aria-live="polite">
+        <div th:replace="~{annual-status :: status}"></div>
+    </div>
+    <details class="monthly-coverage" open>
+        <summary th:text="|${monthlyCoverageYear}年の月別確定レース登録数|"></summary>
+        <p class="muted">DBの登録数です。全レース取得済みであることを保証する件数ではありません。更新後は画面を再読み込みしてください。</p>
+        <div class="tablewrap"><table>
+            <thead><tr><th th:each="c : ${monthlyFinalCounts}" th:text="|${c.month}月|"></th></tr></thead>
+            <tbody><tr><td th:each="c : ${monthlyFinalCounts}" th:text="${c.final_count}" th:classappend="${c.final_count == 0}?'annual-error':''"></td></tr></tbody>
+        </table></div>
+    </details>
+    <noscript><p><a th:href="@{/}">最新の処理状況を確認</a></p></noscript>
+</section>
+<div class="two"><section class="panel">
+<div class="panelhead"><h2>自動更新状況</h2><span class="muted">日本時間（JST）</span></div>
+<p class="muted" th:if="${jraMode}">JRA公式公開情報モード：直近の結果・公開済み出馬表・翌日の単勝オッズを取得します。出走馬・騎手情報と公式若手・引退騎手一覧を更新します。未出走の新規登録馬の全件は対象外です。</p>
+<div class="notice" th:if="${manualNotice!=null}" role="status" th:text="${manualNotice}"></div>
+<form id="manual-sync-form" method="post" th:action="@{/sync/daily}" class="annual-form">
+    <label><input type="checkbox" name="includeNar" value="true" th:checked="${manualNarEnabled}"> 地方競馬も更新（<a href="https://www.keiba.go.jp/terms.html" target="_blank" rel="noopener noreferrer">利用規約</a>確認済み）</label>
+    <button type="submit" id="manual-sync-start" th:disabled="${manualStatus.running()}" th:text="${manualStatus.running()?'一括更新中…':'自動更新を今すぐ一括実行'}"></button>
+</form>
+<p id="manual-sync-status" role="status" aria-live="polite" th:attr="data-status-url=@{/sync/daily/status},data-running=${manualStatus.running()}" th:text="${manualStatus.message()}"></p>
+<p class="muted">通常の定期更新と同じ対象期間です。全期間取得は既存の年間取得・地方競馬取得画面を使用してください。</p>
+<dl class="sync-timing">
+    <div><dt>最終実行日時</dt><dd th:text="${lastSyncAt}">未実行</dd><small>前回の処理開始日時</small></div>
+    <div><dt>次回実行予定日時</dt><dd th:text="${nextSyncAt}">停止中</dd><small>定期実行スケジュール</small></div>
+</dl>
+<div class="job" th:each="t:${dailyTasks}" th:with="j=${jobsByTask[t]}">
+    <div>
+        <b th:text="${t=='JRA_JOCKEYS'?'JRA若手・引退騎手':t=='JRA_RESULTS'?'JRAレース結果・出走馬':t=='JRA_ENTRIES'?'JRA出馬表・開催情報':t=='JRA_ODDS'?'JRA翌日単勝オッズ':t=='JRA_CALENDAR'?'JRA公式開催・重賞カレンダー':t=='JRA_NEXT_YEAR'?'翌年JRA公式カレンダー（12月）':t=='HORSES'?'馬マスタ':t=='SCHEDULE'?'開催・出馬情報':t=='RESULTS'?'レース結果':t=='TOMORROW_ODDS'?'翌日オッズ':t=='HORSE_STATS'?'競走馬集計':t=='JOCKEY_STATS'?'騎手集計':'レース履歴集計'}"></b>
+        <div th:if="${j!=null}">
+            <small th:text="|${j.status} ・ ${j.records}件|"></small>
+            <small th:text="|最終実行: ${j.started_jst}|"></small>
+            <small class="muted" th:if="${j.message!=null}" th:text="${j.message}"></small>
+        </div>
+        <small th:if="${j==null}">実行記録なし</small>
+    </div>
+    <span class="dot" th:classappend="${syncScheduleEnabled}?'enabled':''"></span>
+</div>
 </section><section class="panel"><div class="panelhead"><h2>既存データの収録範囲</h2></div><div class="coverage" th:each="c:${coverage}"><b th:text="${c.name}"></b><span th:text="${c.latest_race}+' まで'"></span><small th:text="${c.result_rows}+' 出走記録'"></small></div></section></div>
-</main></body></html>
+</main><script defer th:src="@{/annual-sync.js}"></script><script defer th:src="@{/manual-sync.js}"></script></body></html>

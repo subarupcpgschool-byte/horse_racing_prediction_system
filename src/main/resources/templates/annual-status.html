@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"><body>
+<div th:fragment="status" class="annual-status" th:attr="data-active=${annualRunning},data-running=${annualJob!=null and annualJob.status=='RUNNING'}">
+    <p class="muted" th:if="${annualJob==null}">年間取得の実行記録はありません。</p>
+    <div th:if="${annualJob!=null}" class="annual-result">
+        <span class="status" th:classappend="${annualJob.status=='FAILED' or annualJob.status=='PARTIAL'}?'annual-error':''"
+              th:text="${annualJob.status=='RUNNING'?'実行中':annualJob.status=='SUCCESS'?'完了':annualJob.status=='PAUSED'?'続きあり':annualJob.status=='PARTIAL'?'一部失敗':annualJob.status=='NO_DATA'?'対象データなし':'失敗'}"></span>
+        <strong th:text="|登録・更新 ${annualJob.records}件|"></strong>
+        <small class="subtext" th:text="|最終実行: ${annualJob.started_jst} (JST)|"></small>
+        <small class="subtext" th:if="${annualJob.message!=null}" th:text="${annualJob.message}"></small>
+    </div>
+</div>
+</body></html>

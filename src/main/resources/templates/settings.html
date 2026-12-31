@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('設定')}"></head><body>
+<aside th:replace="~{layout :: sidebar('settings')}"></aside><main>
+<header class="page-header"><div><h1>設定</h1><p class="muted">競馬データの取得元を設定します。</p></div></header>
+<div class="notice" th:if="${settingsNotice!=null}" th:classappend="${settingsError}?'annual-error':''" th:text="${settingsNotice}" role="status"></div>
+<section class="panel settings-panel" th:unless="${unlocked}">
+    <h2>管理者設定</h2>
+    <div th:unless="${adminConfigured}">
+        <p>設定を変更するには管理者パスワードの設定が必要です。</p>
+        <p class="muted">起動前に環境変数 <code>SETTINGS_ADMIN_PASSWORD</code> に12文字以上のパスワードを設定し、Spring Bootを再起動してください。</p>
+    </div>
+    <form th:if="${adminConfigured}" method="post" th:action="@{/settings/unlock}" class="settings-form">
+        <input type="hidden" name="csrf" th:value="${csrfToken}">
+        <label for="password">管理者パスワード</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+        <div><button type="submit">設定を開く</button></div>
+    </form>
+</section>
+<section class="panel settings-panel" th:if="${unlocked}">
+    <div class="panelhead">
+        <h2>外部取得元</h2>
+        <span class="status" th:text="${sourceConfigured?'設定済み':'未設定'}"></span>
+    </div>
+    <p class="muted" th:text="${fromDatabase?'保存済みの設定を使用しています。':'環境変数・application.properties の初期設定を使用しています。'}"></p>
+    <form method="post" th:action="@{/settings}" class="settings-form" id="feed-settings-form">
+        <input type="hidden" name="csrf" th:value="${csrfToken}">
+        <label for="mode">取得方式</label>
+        <select id="mode" name="mode">
+            <option value="jra" th:selected="${mode=='jra'}">JRA公式サイト（カレンダー・公開レース情報）</option>
+            <option value="http" th:selected="${mode=='http'}">HTTP API（JSON）</option>
+            <option value="file" th:selected="${mode=='file'}">ローカルJSONファイル</option>
+        </select>
+        <div class="setting-field" id="jra-fields">
+            <label>公式取得元URL（固定）</label>
+            <div class="settings-readonly">https://www.jra.go.jp/keiba/common/calendar/</div>
+            <small class="muted">APIキー不要。開催日程・重賞予定と、公式サイトの公開済み出馬表・結果・単勝オッズを個人利用の範囲で取得します。未出走の新規登録馬・騎手の全件取得は対象外です。</small>
+        </div>
+        <div class="setting-field" id="http-fields">
+            <label for="base-url">外部取得元URL</label>
+            <input id="base-url" name="baseUrl" type="url" th:value="${baseUrl}" maxlength="2048" placeholder="https://your-data-bridge.example">
+            <small class="muted">/races、/horses、/results、/odds を提供する許諾済みJSON APIのベースURLです。JRA-VANのWebサイトURLではありません。</small>
+        </div>
+        <div class="setting-field" id="file-fields">
+            <label for="directory">JSONファイルのフォルダー</label>
+            <input id="directory" name="directory" th:value="${directory}" maxlength="1024" placeholder="./feed">
+            <small class="muted">Spring Bootが動作するマシン上のパスです。races.json など実データのJSONファイルを配置してください。</small>
+        </div>
+        <div class="setting-field"><label>取得元識別子（FEED_PROVIDER）</label>
+            <div class="settings-readonly" th:text="${provider}"></div>
+            <small class="muted">IDの衝突を防ぐため固定しています。別のデータ提供元に切り替える場合は、環境変数で別の識別子を設定してください。</small>
+        </div>
+        <div class="setting-field"><label>API認証トークン（FEED_TOKEN）</label>
+            <div class="settings-readonly" th:text="${tokenConfigured?'設定済み（非表示）':'未設定'}"></div>
+            <small class="muted">認証が必要な場合は、環境変数で指定してください。トークンは画面やDBに保存しません。</small>
+        </div>
+        <div><button type="submit">設定を保存</button> <a class="button secondary" th:href="@{/}">ダッシュボード</a></div>
+    </form>
+    <div class="settings-actions">
+        <form method="post" th:action="@{/settings/reset}"><input type="hidden" name="csrf" th:value="${csrfToken}"><button class="button secondary" type="submit">初期設定に戻す</button></form>
+        <form method="post" th:action="@{/settings/lock}"><input type="hidden" name="csrf" th:value="${csrfToken}"><button class="button secondary" type="submit">設定画面をロック</button></form>
+    </div>
+</section>
+<section class="panel settings-panel"><h2>取得元の指定方法</h2>
+    <p>初期設定はJRA公式公開情報です。網羅的なデータが必要な場合は、許諾済みのAPIまたは自分で用意したデータ連携用APIを設定してください。</p>
+    <p>JRA-VAN Data Lab.を使う場合はJV-Linkと連携するブリッジが必要です。<a href="https://developer.jra-van.jp/t/topic/49" target="_blank" rel="noopener noreferrer">JRA-VAN開発者向け資料</a></p>
+    <p class="muted">APIの提供範囲に応じて取得できる開催情報、出馬情報、オッズ、結果が異なります。</p>
+</section>
+</main><script defer th:src="@{/feed-settings.js}"></script></body></html>

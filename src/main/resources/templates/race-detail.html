@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="content" class="race-detail-content">
+    <header class="race-detail-header">
+        <p class="muted" th:text="|${race.race_date} / ${race.racecourse} ${race.number}R|"></p>
+        <h1 th:text="${race.display_name}"></h1>
+        <p class="muted" th:unless="${race.name_verified}">正式名称未収録</p>
+        <p class="muted" th:text="${(race.surface?:'—')+' '+(race.distance?:'—')+' / 馬場 '+(race.going?:'—')}"></p>
+    </header>
+    <div class="notice" th:if="${race.status=='FINAL'}">確定済みレースの分析です。参考スコアにこのレースの結果は含まれません。</div>
+    <div class="panelhead"><div><h2>出馬情報・参考スコア</h2><p class="muted">（馬の期待値 × 馬の距離倍率）＋（騎手の1走平均 × 騎手の距離倍率 × 0.80）</p></div></div>
+    <div class="empty" th:if="${entries.isEmpty()}">出馬情報が未登録です。</div>
+    <div class="tablewrap race-detail-table-wrap" th:unless="${entries.isEmpty()}">
+        <table class="race-detail-table" data-race-sort-table>
+            <thead><tr>
+                <th>枠</th>
+                <th aria-sort="ascending"><button type="button" class="sort-column" data-sort="number">馬番 <span aria-hidden="true">▲</span></button></th>
+                <th>馬名・血統</th><th>騎手</th><th aria-sort="none"><button type="button" class="sort-column" data-sort="odds">単勝オッズ <span aria-hidden="true">↕</span></button></th>
+                <th aria-sort="none"><button type="button" class="sort-column" data-sort="speed">最高時速 <span aria-hidden="true">↕</span></button></th>
+                <th aria-sort="none"><button type="button" class="sort-column" data-sort="prediction">予想順位 <span aria-hidden="true">↕</span></button></th>
+                <th aria-sort="none"><button type="button" class="sort-column" data-sort="score">参考スコア <span aria-hidden="true">↕</span></button></th>
+                <th>馬の期待値</th><th>騎手の期待値</th><th>過去走数</th><th>3着内率</th>
+                <th>タイム</th><th aria-sort="none"><button type="button" class="sort-column" data-sort="finish">結果 <span aria-hidden="true">↕</span></button></th>
+            </tr></thead>
+            <tbody>
+            <tr th:each="e : ${entries}" th:attr="data-number=${e.numberKey},data-score=${e.score},data-finish=${e.finishKey},data-speed=${e.maxSpeed},data-prediction=${e.predictionRank},data-odds=${e.oddsKey}">
+                <td th:text="${e.frame?:'—'}"></td><td th:text="${e.number?:'—'}"></td>
+                <td><b th:text="${e.name}"></b><small class="subtext" th:text="'父 '+${e.sire_name?:'不明'}+' / 母 '+${e.dam_name?:'不明'}"></small><small th:if="${e.status!='ENTERED'}" th:text="${e.status}"></small></td>
+                <td th:text="${e.jockey?:'—'}"></td><td th:text="${e.odds?:'未取得'}"></td>
+                <td th:text="${e.maxSpeed==null?'—':#numbers.formatDecimal(e.maxSpeed,1,2)+' km/h'}"></td>
+                <td th:text="${e.predictionRank==null?'—':e.predictionRank+'位'}"></td>
+                <td class="reference-score-cell">
+                    <span class="score" th:if="${e.score!=null}" th:text="${#numbers.formatDecimal(e.score,1,2)}"></span>
+                    <small th:if="${e.score==null}">未計算</small>
+                    <small class="score-formula">
+                        <span th:text="|(馬 ${e.horseExpectation==null?'—':#numbers.formatDecimal(e.horseExpectation,1,2)} × ${e.horseMultiplier})|"></span>
+                        <span th:text="|＋ (騎手 ${e.jockeyAverage==null?'—':#numbers.formatDecimal(e.jockeyAverage,1,2)} × ${e.jockeyMultiplier} × 0.80)|"></span>
+                    </small>
+                </td>
+                <td>
+                    <button type="button" class="race-history-trigger race-score-trigger"
+                            th:attr="aria-label=|${e.name}の馬期待値の詳細|,data-popover-label=|${e.name}の期待値の内訳|"
+                            th:text="${e.horseExpectation==null?'—':#numbers.formatDecimal(e.horseExpectation,1,2)}"></button>
+                    <small class="subtext" th:text="|距離 ×${e.horseMultiplier}|"></small>
+                    <template class="race-history-template">
+                        <strong th:text="|${e.name}の期待値|"></strong>
+                        <dl class="score-breakdown">
+                            <div><dt>過去出馬数</dt><dd th:text="|${e.runs}走|"></dd></div>
+                            <div><dt>勝利数</dt><dd th:text="|${e.horseWins}勝|"></dd></div>
+                            <div><dt>失格数</dt><dd th:text="|${e.horseDisqualifications}回|"></dd></div>
+                            <div><dt>得点対象走数</dt><dd th:text="|${e.scoredRuns}走|"></dd></div>
+                            <div><dt>レース得点合計</dt><dd th:text="${e.horseRaceTotal==null?'—':#numbers.formatDecimal(e.horseRaceTotal,1,2)+'点'}"></dd></div>
+                            <div><dt>レース平均点</dt><dd th:text="${e.horseRaceAverage==null?'—':#numbers.formatDecimal(e.horseRaceAverage,1,2)+'点'}"></dd></div>
+                            
+                            <div><dt>開催年の年齢</dt><dd th:text="${e.horseAge==null?'—':e.horseAge+'歳'}"></dd></div>
+                            <div><dt>年齢点</dt><dd th:text="${e.agePoints==null?'—':e.agePoints+'点'}"></dd></div>
+                            <div class="score-breakdown-total"><dt>馬の期待値</dt><dd th:text="${e.horseExpectation==null?'—':#numbers.formatDecimal(e.horseExpectation,1,2)+'点'}"></dd></div>
+                            <div><dt>得意距離（上位3順位）</dt><dd th:text="${e.horseDistances}"></dd></div>
+                            <div><dt>対象距離の適性</dt><dd th:text="${e.horseDistanceRank==0?'該当なし':e.horseDistanceRank+'位'}"></dd></div>
+                            <div><dt>距離倍率</dt><dd th:text="|${e.horseMultiplier}倍|"></dd></div>
+                            <div><dt>参考スコアへの加算</dt><dd th:text="${e.horseWeighted==null?'—':#numbers.formatDecimal(e.horseWeighted,1,2)+'点'}"></dd></div>
+                        </dl>
+                    </template>
+                </td>
+                <td>
+                    <button type="button" class="race-history-trigger race-score-trigger"
+                            th:attr="aria-label=|${e.jockey?:'騎手不明'}の騎手期待値の詳細|,data-popover-label=|${e.jockey?:'騎手不明'}の期待値の内訳|"
+                            th:text="${e.jockeyAverage==null?'—':#numbers.formatDecimal(e.jockeyAverage,1,2)+'点'}"></button>
+                    <small class="subtext" th:text="|1走平均 / 距離 ×${e.jockeyMultiplier}|"></small>
+                    <template class="race-history-template">
+                        <strong th:text="|${e.jockey?:'騎手不明'}の期待値|"></strong>
+                        <dl class="score-breakdown">
+                            <div><dt>過去出馬数</dt><dd th:text="|${e.jockeyStarts}走|"></dd></div>
+                            <div><dt>勝利数</dt><dd th:text="|${e.jockeyWins}勝|"></dd></div>
+                            <div><dt>失格数</dt><dd th:text="|${e.jockeyDisqualifications}回|"></dd></div>
+                            <div><dt>得点対象走数</dt><dd th:text="|${e.jockeyScoredRuns}走|"></dd></div>
+                            <div><dt>騎手期待値（得点合計）</dt><dd th:text="${e.jockeyExpectation==null?'—':#numbers.formatDecimal(e.jockeyExpectation,1,2)+'点'}"></dd></div>
+                            <div class="score-breakdown-total"><dt>1走平均 (合計 ÷ 出馬数)</dt><dd th:text="${e.jockeyAverage==null?'—':#numbers.formatDecimal(e.jockeyAverage,1,2)+'点'}"></dd></div>
+                            <div><dt>得意距離（上位3順位）</dt><dd th:text="${e.jockeyDistances}"></dd></div>
+                            <div><dt>対象距離の適性</dt><dd th:text="${e.jockeyDistanceRank==0?'該当なし':e.jockeyDistanceRank+'位'}"></dd></div>
+                            <div><dt>距離倍率</dt><dd th:text="|${e.jockeyMultiplier}倍|"></dd></div>
+                            <div><dt>騎手係数</dt><dd>0.80倍</dd></div>
+                            <div><dt>参考スコアへの加算</dt><dd th:text="${e.jockeyWeighted==null?'—':#numbers.formatDecimal(e.jockeyWeighted,1,2)+'点'}"></dd></div>
+                        </dl>
+                    </template>
+                </td>
+                <td>
+                    <button type="button" class="race-history-trigger" th:if="${e.runs>0}" th:text="|${e.runs}走|" th:attr="aria-label=|${e.name}の過去${e.runs}走の順位と日付|"></button>
+                    <span th:if="${e.runs==0}">0走</span>
+                    <template th:if="${e.runs>0}" class="race-history-template">
+                        <strong th:text="|${e.name}の過去走（${e.runs}走）|"></strong>
+                        <table><thead><tr><th>日付</th><th>距離</th><th>順位</th></tr></thead>
+                        <tbody><tr th:each="r : ${e.history}"><td th:text="${r.race_date}"></td><td th:text="${r.distance_m==null?'—':r.distance_m+'m'}"></td><td th:text="${r.outcome=='DQ'?'失格':r.outcome=='NONFINISH'?'競走中止等':r.finish_rank}"></td></tr></tbody></table>
+                    </template>
+                </td>
+                <td th:text="${e.top3==null?'—':e.top3+'%'}"></td>
+                <td th:text="${e.race_time?:'—'}"></td><td th:text="${e.finish?:'—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="muted footnote">最高時速は過去の完走レースの距離÷走破タイム×3.6（距離m・時間秒）で求めた平均時速の最大値です。予想順位は最高時速の降順、同値は同順位、記録不明・取消等は順位なしです。 当該レースより前の記録のみ。開催日が同じ場合は同一競馬場の前のレース番号まで。レース得点は（出走頭数−順位）×順位係数（1着8・2着5・3着3・その他1）、失格は−20点。馬期待値は得点平均＋開催年の年齢点、騎手の表示値は1走平均（得点合計 ÷ 過去出馬数）。参考スコアの騎手分には距離倍率と0.80を乗じます。得意距離は距離ごとの（出走頭数−順位）の累計点で同点を同順位として上位3順位まで集計。対象距離が±250m以内なら最上位の倍率（馬3.0・2.0・1.5、騎手1.5・1.4・1.2）、該当なし・距離不明は1.0倍。失格や不明な着順・頭数は距離得点対象外。100点満点ではありません。馬・騎手どちらかが未計算なら参考スコアも未計算です。得点は丸め前の値で計算し、表示は小数第2位までです。馬・騎手の期待値にカーソルを合わせるかタップすると内訳が表示されます。</p>
+</section>
+</body></html>
