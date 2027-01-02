@@ -15,19 +15,21 @@
             <thead><tr>
                 <th>枠</th>
                 <th aria-sort="ascending"><button type="button" class="sort-column" data-sort="number">馬番 <span aria-hidden="true">▲</span></button></th>
-                <th>馬名・血統</th><th>騎手</th><th aria-sort="none"><button type="button" class="sort-column" data-sort="odds">単勝オッズ <span aria-hidden="true">↕</span></button></th>
+                <th>馬名・血統</th><th>性別</th><th>騎手</th><th aria-sort="none"><button type="button" class="sort-column" data-sort="odds">単勝オッズ <span aria-hidden="true">↕</span></button></th>
                 <th aria-sort="none"><button type="button" class="sort-column" data-sort="speed">最高時速 <span aria-hidden="true">↕</span></button></th>
+                <th aria-sort="none"><button type="button" class="sort-column" data-sort="averageSpeed">平均時速 <span aria-hidden="true">↕</span></button></th>
                 <th aria-sort="none"><button type="button" class="sort-column" data-sort="prediction">予想順位 <span aria-hidden="true">↕</span></button></th>
                 <th aria-sort="none"><button type="button" class="sort-column" data-sort="score">参考スコア <span aria-hidden="true">↕</span></button></th>
                 <th>馬の期待値</th><th>騎手の期待値</th><th>過去走数</th><th>3着内率</th>
                 <th>タイム</th><th aria-sort="none"><button type="button" class="sort-column" data-sort="finish">結果 <span aria-hidden="true">↕</span></button></th>
             </tr></thead>
             <tbody>
-            <tr th:each="e : ${entries}" th:attr="data-number=${e.numberKey},data-score=${e.score},data-finish=${e.finishKey},data-speed=${e.maxSpeed},data-prediction=${e.predictionRank},data-odds=${e.oddsKey}">
+            <tr th:each="e : ${entries}" th:attr="data-number=${e.numberKey},data-score=${e.score},data-finish=${e.finishKey},data-speed=${e.maxSpeed},data-average-speed=${e.averageSpeed},data-prediction=${e.predictionRank},data-odds=${e.oddsKey}">
                 <td th:text="${e.frame?:'—'}"></td><td th:text="${e.number?:'—'}"></td>
                 <td><b th:text="${e.name}"></b><small class="subtext" th:text="'父 '+${e.sire_name?:'不明'}+' / 母 '+${e.dam_name?:'不明'}"></small><small th:if="${e.status!='ENTERED'}" th:text="${e.status}"></small></td>
-                <td th:text="${e.jockey?:'—'}"></td><td th:text="${e.odds?:'未取得'}"></td>
+                <td th:text="${e.sex?:'不明'}"></td><td th:text="${e.jockey?:'—'}"></td><td th:text="${e.odds?:'未取得'}"></td>
                 <td th:text="${e.maxSpeed==null?'—':#numbers.formatDecimal(e.maxSpeed,1,2)+' km/h'}"></td>
+                <td th:text="${e.averageSpeed==null?'—':#numbers.formatDecimal(e.averageSpeed,1,2)+' km/h'}"></td>
                 <td th:text="${e.predictionRank==null?'—':e.predictionRank+'位'}"></td>
                 <td class="reference-score-cell">
                     <span class="score" th:if="${e.score!=null}" th:text="${#numbers.formatDecimal(e.score,1,2)}"></span>
@@ -99,6 +101,6 @@
             </tbody>
         </table>
     </div>
-    <p class="muted footnote">最高時速は過去の完走レースの距離÷走破タイム×3.6（距離m・時間秒）で求めた平均時速の最大値です。予想順位は最高時速の降順、同値は同順位、記録不明・取消等は順位なしです。 当該レースより前の記録のみ。開催日が同じ場合は同一競馬場の前のレース番号まで。レース得点は（出走頭数−順位）×順位係数（1着8・2着5・3着3・その他1）、失格は−20点。馬期待値は得点平均＋開催年の年齢点、騎手の表示値は1走平均（得点合計 ÷ 過去出馬数）。参考スコアの騎手分には距離倍率と0.80を乗じます。得意距離は距離ごとの（出走頭数−順位）の累計点で同点を同順位として上位3順位まで集計。対象距離が±250m以内なら最上位の倍率（馬3.0・2.0・1.5、騎手1.5・1.4・1.2）、該当なし・距離不明は1.0倍。失格や不明な着順・頭数は距離得点対象外。100点満点ではありません。馬・騎手どちらかが未計算なら参考スコアも未計算です。得点は丸め前の値で計算し、表示は小数第2位までです。馬・騎手の期待値にカーソルを合わせるかタップすると内訳が表示されます。</p>
+    <p class="muted footnote">最高時速は過去の完走レースの距離÷走破タイム×3.6（距離m・時間秒）で求めた平均時速の最大値です。平均時速は有効な完走レースごとの時速の算術平均です。性別は登録情報を表示します。予想順位は最高時速の降順、同値は同順位、記録不明・取消等は順位なしです。 当該レースより前の記録のみ。開催日が同じ場合は同一競馬場の前のレース番号まで。レース得点は（出走頭数−順位）×順位係数（1着8・2着5・3着3・その他1）、失格は−20点。馬期待値は得点平均＋開催年の年齢点、騎手の表示値は1走平均（得点合計 ÷ 過去出馬数）。参考スコアの騎手分には距離倍率と0.80を乗じます。得意距離は距離ごとの（出走頭数−順位）の累計点で同点を同順位として上位3順位まで集計。対象距離が±250m以内なら最上位の倍率（馬3.0・2.0・1.5、騎手1.5・1.4・1.2）、該当なし・距離不明は1.0倍。失格や不明な着順・頭数は距離得点対象外。100点満点ではありません。馬・騎手どちらかが未計算なら参考スコアも未計算です。得点は丸め前の値で計算し、表示は小数第2位までです。馬・騎手の期待値にカーソルを合わせるかタップすると内訳が表示されます。</p>
 </section>
 </body></html>

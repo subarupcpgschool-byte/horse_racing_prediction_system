@@ -24,18 +24,23 @@ final class RaceSpeed {
         else return null; // do not guess the units of an unlabelled integer
         return time.signum()>0?time:null;
     }
-    static BigDecimal maximum(List<Map<String,Object>> history){
-        BigDecimal best=null;
+    record Summary(BigDecimal maximum,BigDecimal average){}
+    static Summary summarize(List<Map<String,Object>> history){
+        BigDecimal best=null,total=BigDecimal.ZERO;
+        int count=0;
         for(var run:history){
             if(!"RANK".equals(run.get("outcome")))continue;
             Integer meters=RaceRepository.distance(run.get("distance_m"));
             BigDecimal seconds=seconds(run.get("race_time"));
             if(meters==null||seconds==null)continue;
-            BigDecimal speed=BigDecimal.valueOf(meters).multiply(new BigDecimal("3.6")).divide(seconds,2,RoundingMode.HALF_UP);
+            BigDecimal speed=BigDecimal.valueOf(meters).multiply(new BigDecimal("3.6")).divide(seconds,12,RoundingMode.HALF_UP);
             if(best==null||speed.compareTo(best)>0)best=speed;
+            total=total.add(speed);
+            count++;
         }
-        return best;
+        return count==0?new Summary(null,null):new Summary(best.setScale(2,RoundingMode.HALF_UP),total.divide(BigDecimal.valueOf(count),2,RoundingMode.HALF_UP));
     }
+    static BigDecimal maximum(List<Map<String,Object>> history){return summarize(history).maximum();}
     static BigDecimal odds(Object raw){
         if(raw==null)return null;
         String s=Normalizer.normalize(raw.toString(),Normalizer.Form.NFKC).strip();

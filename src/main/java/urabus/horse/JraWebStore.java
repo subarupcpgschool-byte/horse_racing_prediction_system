@@ -21,7 +21,17 @@ class JraWebStore {
             """,Boolean.class,cfg.provider(),token,date));
     }
     record AnnualProgress(UUID generation,int completedMask){}
+    // Multi-year imports share the annual checkpoints but never reset a completed year.
     AnnualProgress annualProgress(int year,int targetMask){
+        var progress=annualProgressForRange(year);
+        if((progress.completedMask() & targetMask)==targetMask){
+            var next=new AnnualProgress(UUID.randomUUID(),0);
+            db.update("UPDATE racing_app.jra_annual_progress SET generation=?,completed_mask=0 WHERE provider=? AND calendar_year=?",next.generation(),cfg.provider(),year);
+            return next;
+        }
+        return progress;
+    }
+    AnnualProgress annualProgressForRange(int year){
         db.update("""
             INSERT INTO racing_app.jra_annual_progress(provider,calendar_year,generation)
             VALUES (?,?,?) ON CONFLICT DO NOTHING
@@ -31,12 +41,6 @@ class JraWebStore {
             WHERE provider=? AND calendar_year=?
             """,(rs,n)->new AnnualProgress(rs.getObject("generation",UUID.class),rs.getInt("completed_mask")),cfg.provider(),year);
         if(progress==null)throw new IllegalStateException("Annual progress not found");
-        if((progress.completedMask() & targetMask)==targetMask){
-            // A new explicit run after completion refreshes the year from the beginning.
-            var next=new AnnualProgress(UUID.randomUUID(),0);
-            db.update("UPDATE racing_app.jra_annual_progress SET generation=?,completed_mask=0 WHERE provider=? AND calendar_year=?",next.generation(),cfg.provider(),year);
-            return next;
-        }
         return progress;
     }
     void annualMonthDone(int year,UUID generation,int month){

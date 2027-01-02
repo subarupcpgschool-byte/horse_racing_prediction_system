@@ -80,6 +80,16 @@ class JraWebClient {
         for(Element e:candidates)link(e).filter(l->l.code().contains(mode+"de")).ifPresent(links::add);
         return List.copyOf(links);
     }
+    static String navigationText(Document doc,Link target){
+        for(Element e:doc.select("a[onclick],a[href]"))
+            if(link(e).filter(target::equals).isPresent()){
+                String label=java.text.Normalizer.normalize(e.text(),java.text.Normalizer.Form.NFKC).strip();
+                if(!label.isBlank())return label;
+                Element img=e.selectFirst("img[alt]");
+                if(img!=null)return java.text.Normalizer.normalize(img.attr("alt"),java.text.Normalizer.Form.NFKC).strip();
+            }
+        return "";
+    }
     static Optional<Link> odds(Document doc){
         for(Element e:doc.select(".race_related_link a[onclick],.race_related_link a[href]")){
             var l=link(e).filter(x->x.path().equals("/JRADB/accessO.html")&&x.code().contains("ou"));
@@ -87,17 +97,56 @@ class JraWebClient {
         }
         return Optional.empty();
     }
-    /** One session per task. Low-rate, bounded requests. No retries on denied/limited access. */
+    /** One session per task. The multi-year mode pauses locally between batches,
+     * never retries after an HTTP/network failure, and retains normal request spacing. */
     class Session {
-        private int requests;
+        static final int MAX=180;
+        static final long COOLDOWN_MS=5000;
+        private final int limit;
+        private int requests,batchRequests;
         private long last;
-        private static final int MAX=180;
-        boolean canFetch(int count){return requests+count<=MAX;}
+        private boolean continuous;
+        private String context="";
+        private java.util.function.Consumer<Boolean> cooldownListener=waiting->{};
+        Session(){this(MAX);}
+        Session(int limit){if(limit<1)throw new IllegalArgumentException("Invalid request limit");this.limit=limit;}
+        void enableAutoContinuation(){continuous=true;}
+        boolean canFetch(int count){return count>=0&&(continuous||batchRequests+count<=limit);}
+        int totalRequests(){return requests;}
+        String progress(){return "通信 "+batchRequests+"/"+limit+"件（累計 "+requests+"件）";}
+        String context(){return context;}
+
+        Document get(Link link,String label,java.util.function.Consumer<String> listener) throws IOException,InterruptedException {
+            context=label;
+            cooldownListener=waiting->listener.accept(label+" ｜ "+progress()+
+                (waiting?" ｜ リクエスト上限到達・5秒待機中（自動再開）":" ｜ 待機終了・取得再開"));
+            try{
+                listener.accept(label+" ｜ "+progress());
+                return get(link);
+            }finally{cooldownListener=waiting->{};}
+        }
+
         Document get(Link link) throws IOException,InterruptedException {
-            if(++requests>MAX)throw new IOException("JRA request limit reached; continue on next run");
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            if(batchRequests>=limit){
+                if(!continuous)throw new IOException("JRA request limit reached; continue on next run");
+                // Wait only before the next request; do not wait after the last completed request.
+                cooldownListener.accept(true);
+                sleep(COOLDOWN_MS);
+                if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+                batchRequests=0;
+                cooldownListener.accept(false);
+            }
             long wait=1100-(System.currentTimeMillis()-last);
-            if(wait>0)Thread.sleep(wait);
+            if(wait>0)sleep(wait);
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
             last=System.currentTimeMillis();
+            requests++;
+            batchRequests++;
+            return fetch(link);
+        }
+        void sleep(long millis)throws InterruptedException{Thread.sleep(millis);}
+        Document fetch(Link link)throws IOException{
             var req=Jsoup.connect(BASE+link.path()).userAgent("HorseRacingPredictionSystem/1.0 (personal data import)")
                 .timeout(20000).maxBodySize(4*1024*1024).followRedirects(false).ignoreHttpErrors(true);
             if(link.post()) req.method(Connection.Method.POST).data("cname",link.code()).referrer(BASE+"/keiba/");

@@ -81,3 +81,20 @@
 .score-breakdown dd{margin:0;text-align:right;white-space:nowrap;font-weight:600}
 .score-breakdown .score-breakdown-total{color:var(--green);font-weight:700;background:#edf5ef;border-radius:5px;padding:8px 6px}
 .score-breakdown .score-breakdown-total dt{color:inherit}
+.horse-history-link{font-weight:700;color:var(--green);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.horse-history-link:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#horse-history-body>.panel{margin:0;border:0;box-shadow:none;padding:0}
+#horse-history-body th{white-space:nowrap}
+
+/* Deliberately distinct destructive DB maintenance action. */
+.settings-danger{border-color:#e8b9b2}
+.button.danger,button.danger{background:#a52929;border-color:#a52929;color:#fff}
+.button.danger:hover,button.danger:hover{background:#822020;color:#fff}
+button.danger:disabled{opacity:.5;cursor:not-allowed}
+.reset-summary{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:8px 16px;margin:20px 0}
+.reset-summary dt{color:#52705f;font-weight:600}.reset-summary dd{margin:0;overflow-wrap:anywhere}
+.reset-relation-list{max-height:240px;overflow:auto;padding:12px 12px 12px 30px;border:1px solid #e1e7e3;border-radius:6px;background:#f8faf8;line-height:1.7;overflow-wrap:anywhere}
+.reset-form .reset-check{display:flex;align-items:flex-start;gap:8px;font-weight:500}
+.reset-form .reset-check input[type=checkbox]{width:auto;margin-top:3px;flex:none}
+
+.annual-progress-message{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}.annual-progress-message p{font-size:14px;font-weight:650;line-height:1.7;margin:4px 0 0;font-variant-numeric:tabular-nums}

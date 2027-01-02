@@ -7,7 +7,7 @@
               th:text="${annualJob.status=='RUNNING'?'実行中':annualJob.status=='SUCCESS'?'完了':annualJob.status=='PAUSED'?'続きあり':annualJob.status=='PARTIAL'?'一部失敗':annualJob.status=='NO_DATA'?'対象データなし':'失敗'}"></span>
         <strong th:text="|登録・更新 ${annualJob.records}件|"></strong>
         <small class="subtext" th:text="|最終実行: ${annualJob.started_jst} (JST)|"></small>
-        <small class="subtext" th:if="${annualJob.message!=null}" th:text="${annualJob.message}"></small>
+        <div class="annual-progress-message" th:if="${annualJob.message!=null}"><span class="muted" th:text="${annualJob.status=='RUNNING'?'現在の取得状況':'処理結果'}"></span><p th:text="${annualJob.message}"></p></div>
     </div>
 </div>
 </body></html>

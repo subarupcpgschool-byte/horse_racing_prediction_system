@@ -24,6 +24,21 @@ class RaceSpeedTest {
         assertEquals(new BigDecimal("61.02"),RaceSpeed.maximum(h));
         assertNull(RaceSpeed.maximum(h.subList(2,h.size())));
     }
+    @Test void averageUsesOnlyValidCompletedRunsAndRoundsAfterAveraging(){
+        var h=List.<Map<String,Object>>of(
+            Map.of("outcome","RANK","distance_m",1600,"race_time","1:36.0"),
+            Map.of("outcome","RANK","distance_m",2000,"race_time","1:58.0"),
+            Map.of("outcome","DQ","distance_m",1600,"race_time","0:10.0"),
+            Map.of("outcome","NONFINISH","distance_m",1600,"race_time","0:05.0"),
+            Map.of("outcome","RANK","distance_m",1600,"race_time","—"),
+            Map.of("outcome","RANK","race_time","1:00.0"));
+        var summary=RaceSpeed.summarize(h);
+        assertEquals(new BigDecimal("61.02"),summary.maximum());
+        assertEquals(new BigDecimal("60.51"),summary.average());
+        assertEquals(new RaceSpeed.Summary(null,null),RaceSpeed.summarize(h.subList(2,h.size())));
+        assertEquals(new RaceSpeed.Summary(null,null),RaceSpeed.summarize(List.of()));
+        assertEquals(new BigDecimal("60.00"),RaceSpeed.summarize(h.subList(0,1)).average());
+    }
     @Test void speedsRankDescendingAndSkipUnavailableAndNonRunners(){
         List<Map<String,Object>> rows=new ArrayList<>();
         for(String v:List.of("60","65","65","62","70","—")){

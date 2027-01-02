@@ -1,28 +1,17 @@
 package urabus.horse;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.*;
 import java.time.YearMonth;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
-
+import java.util.zip.*;
 import javax.sql.DataSource;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
 
 class NarImportServiceTest {
     private static final YearMonth MAR=YearMonth.of(2026,3), APR=MAR.plusMonths(1), MAY=MAR.plusMonths(2);
@@ -68,7 +57,7 @@ class NarImportServiceTest {
         service.run(MAR,MAY,false,true);
         verify(store).save(any(),eq(MAR));verify(store,never()).save(any(),eq(APR));verify(store).save(any(),eq(MAY));
         verify(store).mark(eq(APR),eq("RACE"),eq("FAILED"),eq(0),contains("404"));
-        verify(horses).refresh();verify(jockeys).refresh();
+        verify(horses).refresh();
         assertTrue(service.message().contains("一部失敗"));
         assertTrue(service.message().contains("レース成功 2か月"));
         assertTrue(service.message().contains("失敗 1件"));

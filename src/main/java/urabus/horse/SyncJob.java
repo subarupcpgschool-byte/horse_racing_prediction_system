@@ -66,8 +66,6 @@ public class SyncJob {
                 ok &= task("TOMORROW_ODDS",()->writer.odds(client.fetch("odds",tomorrow,tomorrow,Feed.Odds[].class),tomorrow));
                 }
                 ok &= task("HORSE_STATS",()->{horseList.refresh();return 1;});
-                ok &= task("JOCKEY_STATS",()->{jockeyList.refresh();return 1;});
-                ok &= task("RACE_HISTORY",()->{db.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY racing_app.race_start_history_v6");return 1;});
             return ok?RunResult.COMPLETED:RunResult.PARTIAL;
             }finally{ s.execute("SELECT pg_advisory_unlock("+LOCK_KEY+")"); }
         }catch(SQLException e){log.error("Sync lock/database error: {}",e.getSQLState());return RunResult.FAILED;}

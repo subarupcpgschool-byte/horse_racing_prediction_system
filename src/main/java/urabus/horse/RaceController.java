@@ -20,14 +20,16 @@ public class RaceController {
     @GetMapping("/")
     String dashboard(@RequestParam(name="year",required=false) Integer selectedYear,
                      @RequestParam(name="fromMonth",defaultValue="1") int fromMonth,
-                     @RequestParam(name="toMonth",defaultValue="12") int toMonth,Model m){
+                     @RequestParam(name="toMonth",defaultValue="12") int toMonth,
+                     @RequestParam(name="rangeFromYear",defaultValue="2020") int rangeFromYear,
+                     @RequestParam(name="rangeThroughYear",defaultValue="2026") int rangeThroughYear,Model m){
         var now=ZonedDateTime.now(SyncJob.JST);
         var today=now.toLocalDate();var end=today.plusDays(6);
         var meetings=repo.meetings(today,end);
         var jraMode="jra".equals(settings.current().mode());
         m.addAttribute("jraMode",jraMode);
         m.addAttribute("jraEvents",calendar.find(today,end));
-        m.addAttribute("dailyTasks",jraMode?List.of("JRA_CALENDAR","JRA_NEXT_YEAR","JRA_JOCKEYS","JRA_RESULTS","JRA_ENTRIES","JRA_ODDS","HORSE_STATS","JOCKEY_STATS","RACE_HISTORY"):List.of("HORSES","SCHEDULE","RESULTS","TOMORROW_ODDS","HORSE_STATS","JOCKEY_STATS","RACE_HISTORY"));
+        m.addAttribute("dailyTasks",jraMode?List.of("JRA_CALENDAR","JRA_NEXT_YEAR","JRA_JOCKEYS","JRA_RESULTS","JRA_ENTRIES","JRA_ODDS","HORSE_STATS"):List.of("HORSES","SCHEDULE","RESULTS","TOMORROW_ODDS","HORSE_STATS"));
         m.addAttribute("today",today);m.addAttribute("end",end);m.addAttribute("meetings",meetings);
         m.addAttribute("raceCount",meetings.stream().mapToLong(x->((Number)x.get("race_count")).longValue()).sum());
         m.addAttribute("courseCount",meetings.stream().map(x->x.get("racecourse")).distinct().count());
@@ -45,6 +47,12 @@ public class RaceController {
         m.addAttribute("annualConfigured",annual.feedConfigured());
         m.addAttribute("annualMinYear",AnnualScheduleService.FIRST_YEAR);
         m.addAttribute("annualMaxYear",today.getYear()+1);
+        if(!AnnualScheduleService.validRange(rangeFromYear,rangeThroughYear,today.getYear())){
+            rangeFromYear=Math.min(2020,today.getYear());rangeThroughYear=Math.min(2026,today.getYear());
+        }
+        m.addAttribute("rangeFromYear",rangeFromYear);
+        m.addAttribute("rangeThroughYear",rangeThroughYear);
+        m.addAttribute("rangeMaxYear",today.getYear());
         int coverageYear=selectedYear!=null&&AnnualScheduleService.validYear(selectedYear,today.getYear())?selectedYear:today.getYear();
         if(!AnnualScheduleService.validPeriod(fromMonth,toMonth)){fromMonth=1;toMonth=12;}
         m.addAttribute("annualSelectedYear",coverageYear);
@@ -75,6 +83,7 @@ public class RaceController {
         m.addAttribute("jraMode","jra".equals(settings.current().mode()));
         return "schedule";
     }
+    @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     @GetMapping("/race/{origin}/{id}")
     String race(@PathVariable("origin") String origin,@PathVariable("id") String id,
                 @RequestParam(name="view",defaultValue="month") String view,
@@ -116,7 +125,9 @@ public class RaceController {
             row.put("jockeyDisqualifications",jockeyHistory.disqualifications());
             row.put("agePoints",score.agePoints()); row.put("runs",score.runs());
             row.put("scoredRuns",score.scoredRuns()); row.put("top3",score.top3());
-            row.put("maxSpeed",RaceSpeed.maximum(history));
+            var speeds=RaceSpeed.summarize(history);
+            row.put("maxSpeed",speeds.maximum());
+            row.put("averageSpeed",speeds.average());
             row.put("oddsKey",RaceSpeed.odds(row.get("odds")));
             row.put("history",history); row.put("numberKey",PriorRaceScore.numeric(row.get("number")));
             row.put("finishKey",PriorRaceScore.numeric(row.get("finish")));

@@ -6,7 +6,11 @@
 <main>
     <header class="page-header">
         <div><h1>競走馬一覧</h1><p class="muted">登録されている競走馬の成績・馬体重・騎乗履歴</p></div>
+        <form method="post" th:action="@{/horses/merge}"><button type="submit" th:disabled="${identityRunning}">同名馬を統合・再集計</button></form>
     </header>
+    <p class="notice" th:if="${mergeNotice!=null}" th:text="${mergeNotice}" role="status"></p>
+    <p class="muted" th:text="${identityMessage}"></p>
+    <p class="muted" th:unless="${identityReady}">現在は従来の集計結果を表示しています。同名馬の統合結果は再集計完了後に反映します。</p>
     <section class="panel horse-filter">
         <form method="get" th:action="@{/horses}">
             <div class="horse-filter-fields">
@@ -45,24 +49,53 @@
         <div class="empty" th:if="${result.rows().isEmpty()}">条件に一致する競走馬がありません。</div>
         <div class="tablewrap" th:unless="${result.rows().isEmpty()}">
             <table class="horse-table">
-                <thead><tr><th>馬名</th><th>勝率</th><th>出馬数</th><th>勝利数</th><th>年齢</th><th>最新馬体重</th><th>期待値</th><th>得意距離（上位3順位）</th><th>これまでの騎手</th></tr></thead>
+                <thead><tr><th>馬名</th><th>性別</th><th>勝率</th><th>出馬数（過去走数）</th><th>勝利数</th><th>年齢</th><th>最新馬体重</th><th>最高速度</th><th>平均速度</th><th>期待値</th><th>得意距離（上位3順位）</th><th>これまでの騎手</th></tr></thead>
                 <tbody>
                     <tr th:each="horse : ${result.rows()}">
-                        <td><strong class="horse-name" th:text="${horse.name}"></strong>
+                        <td><a class="horse-name horse-history-link" th:href="@{/horses/history(id=${horse.identity_key})}" th:text="${horse.name}"></a>
+                            <small class="subtext" th:if="${horse.birth_year!=null}" th:text="|${horse.birth_year}年生|"></small>
+                            <small class="subtext" th:if="${horse.alias_count>1}" th:text="|${horse.alias_count}件の登録を統合|"></small>
                             <small class="subtext" th:if="${horse.competition=='NAR'}">地方競馬</small>
                             <small class="subtext" th:text="${horse.overseas == null ? '登録元不明' : (horse.overseas ? '海外データ' : '国内データ')}"></small>
                             <small class="subtext" th:text="${horse.retired == null ? '引退状況未確認' : (horse.retired ? '引退・登録抹消' : '現役（確認済み）')}"></small>
                         </td>
+                        <td th:text="${horse.sex==null?'不明':horse.sex=='牡'?'牡（オス）':horse.sex=='牝'?'牝（メス）':'セン（去勢）'}"></td>
                         <td class="numeric" th:text="${horse.win_rate == null ? '—' : #numbers.formatDecimal(horse.win_rate,1,1)+'%'}"></td>
-                        <td class="numeric" th:text="${horse.starts}"></td>
+                        <td class="numeric">
+                            <button type="button" class="race-history-trigger" th:if="${!horse.history.isEmpty()}" th:text="|${horse.starts}走|" th:attr="aria-label=|${horse.name}の過去走の順位と日付|"></button>
+                            <span th:if="${horse.history.isEmpty()}" th:text="|${horse.starts}走|"></span>
+                            <template th:if="${!horse.history.isEmpty()}" class="race-history-template">
+                                <strong th:text="|${horse.name}の過去走（${horse.history.size()}走）|"></strong>
+                                <table><thead><tr><th>日付</th><th>距離</th><th>順位</th></tr></thead>
+                                <tbody><tr th:each="r : ${horse.history}"><td th:text="${r.race_date}"></td><td th:text="${r.distance_m==null?'—':r.distance_m+'m'}"></td><td th:text="${r.outcome=='DQ'?'失格':r.outcome=='NONFINISH'?'競走中止等':r.finish_rank}"></td></tr></tbody></table>
+                            </template>
+                        </td>
                         <td class="numeric" th:text="${horse.wins}"></td>
                         <td class="numeric" th:text="${horse.age == null ? '—' : horse.age+'歳'}"></td>
                         <td class="numeric"><span th:text="${horse.body_weight == null ? '—' : #numbers.formatDecimal(horse.body_weight,1,0)+' kg'}"></span>
                             <small class="subtext" th:if="${horse.body_weight_date != null}" th:text="${horse.body_weight_date}"></small>
                         </td>
+                        <td class="numeric" th:text="${horse.maxSpeed==null?'—':#numbers.formatDecimal(horse.maxSpeed,1,2)+' km/h'}"></td>
+                        <td class="numeric" th:text="${horse.averageSpeed==null?'—':#numbers.formatDecimal(horse.averageSpeed,1,2)+' km/h'}"></td>
                         <td class="numeric">
-                            <span class="score" th:if="${horse.expectation != null}" th:text="${#numbers.formatDecimal(horse.expectation,1,2)}"></span>
-                            <span th:if="${horse.expectation == null}">—</span>
+                            <button type="button" class="race-history-trigger race-score-trigger"
+                                    th:attr="aria-label=|${horse.name}の期待値の詳細|,data-popover-label=|${horse.name}の期待値の内訳|"
+                                    th:text="${horse.expectation==null?'—':#numbers.formatDecimal(horse.expectation,1,2)}"></button>
+                            <template class="race-history-template">
+                                <strong th:text="|${horse.name}の期待値|"></strong>
+                                <dl class="score-breakdown">
+                                    <div><dt>過去出馬数</dt><dd th:text="|${horse.starts}走|"></dd></div>
+                                    <div><dt>勝利数</dt><dd th:text="|${horse.wins}勝|"></dd></div>
+                                    <div><dt>失格数</dt><dd th:text="|${horse.disqualifications}回|"></dd></div>
+                                    <div><dt>得点対象走数</dt><dd th:text="|${horse.scored_runs}走|"></dd></div>
+                                    <div><dt>レース得点合計</dt><dd th:text="${horse.total_score==null?'—':#numbers.formatDecimal(horse.total_score,1,2)+'点'}"></dd></div>
+                                    <div><dt>レース平均点</dt><dd th:text="${horse.race_average==null?'—':#numbers.formatDecimal(horse.race_average,1,2)+'点'}"></dd></div>
+                                    <div><dt>今年の年齢</dt><dd th:text="${horse.age==null?'—':horse.age+'歳'}"></dd></div>
+                                    <div><dt>年齢点</dt><dd th:text="${horse.age_points==null?'—':horse.age_points+'点'}"></dd></div>
+                                    <div class="score-breakdown-total"><dt>馬の期待値</dt><dd th:text="${horse.expectation==null?'—':#numbers.formatDecimal(horse.expectation,1,2)+'点'}"></dd></div>
+                                    <div><dt>得意距離（上位3順位）</dt><dd th:text="${horse.preferred_distances?:'未集計'}"></dd></div>
+                                </dl>
+                            </template>
                             <small class="subtext" th:if="${horse.race_average != null}" th:text="|レース平均 ${#numbers.formatDecimal(horse.race_average,1,2)}点 / ${horse.scored_runs}走|"></small>
                             <small class="subtext" th:if="${horse.race_average == null}">レース得点未集計</small>
                             <small class="subtext" th:text="${horse.age_points==null?'年齢点 —':'年齢点 '+horse.age_points+'点'}"></small>
@@ -83,8 +116,14 @@
             <a th:if="${result.page()<result.pageCount()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=${result.page()+1})}">次へ</a>
             <a th:if="${result.page()<result.pageCount()}" class="page-link" th:href="@{/horses(q=${q},includeRetired=${includeRetired},includeOverseas=${includeOverseas},sort=${sort},direction=${direction},page=${result.pageCount()})}">最後</a>
         </nav>
-        <p class="footnote muted">勝率は確認できた出走の勝利数÷出馬数。期待値はレース得点平均＋今年の年齢点。レース点は（出走頭数−順位）×順位係数（1着8・2着5・3着3・その他1）、失格−20点。年齢点は0歳10、1歳15、2歳18、3歳25、4歳20、以降1歳ごとに−2点。得意距離は距離別の（出走頭数−順位）累計の上位3順位（同点同順位）。対象レースが前後250mなら倍率を適用します。引退状況や登録元が未確認の馬は除外しません。国内・海外は登録元で分類し、出生国とは異なる場合があります。年齢は出生年から算出した推定値を含みます。</p>
+        <p class="footnote muted">最高速度・平均速度は全登録完走レースの時速（距離m÷時間秒×3.6）の最大値・算術平均です。タイム・距離不明や失格・競走中止は除外します。出馬数・期待値をホバーまたはタップすると詳細を表示します。勝率は確認できた出走の勝利数÷出馬数。期待値はレース得点平均＋今年の年齢点。レース点は（出走頭数−順位）×順位係数（1着8・2着5・3着3・その他1）、失格−20点。年齢点は0歳10、1歳15、2歳18、3歳25、4歳20、以降1歳ごとに−2点。得意距離は距離別の（出走頭数−順位）累計の上位3順位（同点同順位）。対象レースが前後250mなら倍率を適用します。引退状況や登録元が未確認の馬は除外しません。国内・海外は登録元で分類し、出生国とは異なる場合があります。年齢は出生年から算出した推定値を含みます。</p>
     </section>
 </main>
+<dialog id="horse-history-modal" class="race-modal" aria-label="競走馬の出走履歴">
+    <div class="race-modal-bar"><strong>競走馬の出走履歴</strong><button type="button" class="button secondary" id="horse-history-close">閉じる</button></div>
+    <div class="race-modal-body" id="horse-history-body"></div>
+</dialog>
+<script defer th:src="@{/race-detail.js}"></script>
+<script defer th:src="@{/horse-history.js}"></script>
 </body>
 </html>

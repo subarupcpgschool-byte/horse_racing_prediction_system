@@ -87,31 +87,35 @@ public class RaceRepository {
         return rows.isEmpty()?null:rows.getFirst();
     }
     public List<Map<String,Object>> entries(String origin,String id){
+        boolean ready=HorseSnapshotState.ready(db);
         if("LIVE".equals(origin)||"NAR".equals(origin))return db.queryForList("""
-          SELECT e.horse_key,h.legacy_horse_id,h.name,COALESCE(h.birth_year,legacy.estimated_birth_year::integer) AS birth_year,
-          CASE WHEN h.legacy_horse_id IS NOT NULL THEN 'H:'||h.legacy_horse_id::text
-               ELSE 'F:'||jsonb_build_array(h.provider,h.horse_key)::text END AS identity_key,e.frame_number::text AS frame,e.horse_number::text AS number,e.jockey,e.trainer,
+          SELECT e.horse_key,h.legacy_horse_id,h.name,COALESCE(racing_app.horse_sex_label(h.sex),stats.sex) AS sex,COALESCE(stats.birth_year,h.birth_year,legacy.estimated_birth_year::integer) AS birth_year,
+          COALESCE(im.identity_key,CASE WHEN h.legacy_horse_id IS NOT NULL THEN 'H:'||h.legacy_horse_id::text
+               ELSE 'F:'||jsonb_build_array(h.provider,h.horse_key)::text END) AS identity_key,e.frame_number::text AS frame,e.horse_number::text AS number,e.jockey,e.trainer,
           e.status,h.sire_name,h.dam_name,COALESCE(r.final_odds,nwo.win_odds,o.win_odds)::text AS odds,o.observed_at,r.finish_raw AS finish,r.race_time AS race_time,r.body_weight AS body_weight
           FROM racing_app.entries e JOIN racing_app.horses h USING(provider,horse_key)
           LEFT JOIN horse_racing.horses legacy ON legacy.horse_id=h.legacy_horse_id
+          LEFT JOIN racing_app.horse_identity_map im ON SNAPSHOT_READY AND im.raw_identity_key=CASE WHEN h.legacy_horse_id IS NOT NULL THEN 'H:'||h.legacy_horse_id::text ELSE 'F:'||jsonb_build_array(h.provider,h.horse_key)::text END
+          LEFT JOIN racing_app.horse_list_stats_v6 stats ON stats.identity_key=COALESCE(im.identity_key,CASE WHEN h.legacy_horse_id IS NOT NULL THEN 'H:'||h.legacy_horse_id::text ELSE 'F:'||jsonb_build_array(h.provider,h.horse_key)::text END)
           LEFT JOIN racing_app.results r USING(provider,race_key,horse_key)
           LEFT JOIN racing_app.nar_win_odds nwo ON e.provider='nar' AND nwo.race_key=e.race_key AND nwo.horse_number=e.horse_number
           LEFT JOIN LATERAL (SELECT win_odds,observed_at FROM racing_app.odds o WHERE o.provider=e.provider AND o.race_key=e.race_key
           AND o.horse_key=e.horse_key ORDER BY observed_at DESC LIMIT 1) o ON true
           WHERE e.provider=? AND e.race_key=? ORDER BY e.horse_number NULLS LAST,h.name
-          ""","NAR".equals(origin)?"nar":cfg.provider(),id);
+          """.replace("SNAPSHOT_READY",Boolean.toString(ready)).replace(HorseSnapshotState.HORSES,HorseSnapshotState.horseList(ready)),"NAR".equals(origin)?"nar":cfg.provider(),id);
         return db.queryForList("""
-          SELECT h.horse_id AS legacy_horse_id,h.horse_name AS name,COALESCE(stats.birth_year,h.estimated_birth_year::integer) AS birth_year,'H:'||h.horse_id::text AS identity_key,NULL::text AS frame,r.horse_number_raw AS number,r.jockey,r.trainer,
+          SELECT h.horse_id AS legacy_horse_id,h.horse_name AS name,COALESCE(stats.sex,CASE WHEN h.source_id IN (1,2,3) AND upper(btrim(h.sex))='M' THEN '牝' ELSE racing_app.horse_sex_label(h.sex) END) AS sex,COALESCE(stats.birth_year,h.estimated_birth_year::integer) AS birth_year,COALESCE(im.identity_key,'H:'||h.horse_id::text) AS identity_key,NULL::text AS frame,r.horse_number_raw AS number,r.jockey,r.trainer,
           'ENTERED' AS status,r.odds_raw AS odds,r.finish_raw AS finish,r.race_time_raw AS race_time,r.body_weight_raw AS body_weight,
           s.horse_name AS sire_name,d.horse_name AS dam_name
           FROM horse_racing.race_results r JOIN horse_racing.horses h USING(horse_id)
-          LEFT JOIN racing_app.horse_list_stats_v5 stats ON stats.identity_key='H:'||h.horse_id::text
+          LEFT JOIN racing_app.horse_identity_map im ON SNAPSHOT_READY AND im.raw_identity_key='H:'||h.horse_id::text
+          LEFT JOIN racing_app.horse_list_stats_v6 stats ON stats.identity_key=COALESCE(im.identity_key,'H:'||h.horse_id::text)
           LEFT JOIN horse_racing.pedigree ps ON ps.horse_id=h.horse_id AND ps.relationship='sire'
           LEFT JOIN horse_racing.horses s ON s.horse_id=ps.parent_horse_id
           LEFT JOIN horse_racing.pedigree pd ON pd.horse_id=h.horse_id AND pd.relationship='dam'
           LEFT JOIN horse_racing.horses d ON d.horse_id=pd.parent_horse_id
           WHERE r.race_id=? ORDER BY CASE WHEN r.horse_number_raw ~ '^[0-9]{1,3}$' THEN r.horse_number_raw::integer END NULLS LAST,h.horse_name
-          """,Long.parseLong(id));
+          """.replace("SNAPSHOT_READY",Boolean.toString(ready)).replace(HorseSnapshotState.HORSES,HorseSnapshotState.horseList(ready)),Long.parseLong(id));
     }
     // A known earlier race number at the same course on the same day can be included.
     // Across different courses on the same day, exact ordering is not guaranteed by historical data.
@@ -127,8 +131,8 @@ public class RaceRepository {
         if(identity==null)return List.of();
         return db.queryForList(CUTOFF+"""
             SELECT h.race_date,h.finish,h.finish_rank,h.outcome,h.race_score,h.distance_m,h.distance_points,h.race_time
-            FROM racing_app.race_start_history_v6 h CROSS JOIN cutoff c WHERE h.identity_key=? AND
-            """+BEFORE+"""
+            FROM racing_app.race_start_history_v7 h CROSS JOIN cutoff c WHERE h.identity_key=? AND
+            """.replace(HorseSnapshotState.HISTORY,HorseSnapshotState.history(HorseSnapshotState.ready(db)))+BEFORE+"""
             ORDER BY h.race_date,CASE WHEN h.race_number ~ '^[0-9]{1,3}$' THEN h.race_number::integer END NULLS LAST,h.unique_race
             """,date,course,number,identity);
     }
@@ -139,17 +143,17 @@ public class RaceRepository {
             SELECT sum(h.race_score) AS total,count(*) AS starts,count(h.race_score) AS scored_runs,
                 count(*) FILTER (WHERE h.outcome='RANK' AND h.finish_rank=1) AS wins,
                 count(*) FILTER (WHERE h.outcome='DQ') AS disqualifications
-            FROM racing_app.race_start_history_v6 h CROSS JOIN cutoff c
+            FROM racing_app.race_start_history_v7 h CROSS JOIN cutoff c
             WHERE h.region=? AND h.jockey=? AND
-            """+BEFORE,(rs,n)->new JockeyHistory(rs.getBigDecimal("total"),rs.getLong("starts"),rs.getLong("scored_runs"),rs.getLong("wins"),rs.getLong("disqualifications")),date,course,number,region,name.strip());
+            """.replace(HorseSnapshotState.HISTORY,HorseSnapshotState.history(HorseSnapshotState.ready(db)))+BEFORE,(rs,n)->new JockeyHistory(rs.getBigDecimal("total"),rs.getLong("starts"),rs.getLong("scored_runs"),rs.getLong("wins"),rs.getLong("disqualifications")),date,course,number,region,name.strip());
     }
     public List<Map<String,Object>> priorJockeyDistances(String name,String region,LocalDate date,String course,Integer number){
         if(name==null||name.isBlank())return List.of();
         return db.queryForList(CUTOFF+"""
             SELECT h.distance_m,sum(h.distance_points) AS distance_points
-            FROM racing_app.race_start_history_v6 h CROSS JOIN cutoff c
+            FROM racing_app.race_start_history_v7 h CROSS JOIN cutoff c
             WHERE h.region=? AND h.jockey=? AND h.distance_m>0 AND h.distance_points IS NOT NULL AND
-            """+BEFORE+" GROUP BY h.distance_m",date,course,number,region,name.strip());
+            """.replace(HorseSnapshotState.HISTORY,HorseSnapshotState.history(HorseSnapshotState.ready(db)))+BEFORE+" GROUP BY h.distance_m",date,course,number,region,name.strip());
     }
     static Integer distance(Object d){
         if(d==null)return null;String s=d.toString().trim().replaceAll("[mMｍＭ\\s]","");

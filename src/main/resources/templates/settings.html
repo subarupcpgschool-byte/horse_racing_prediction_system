@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout :: head('設定')}"></head><body>
 <aside th:replace="~{layout :: sidebar('settings')}"></aside><main>
-<header class="page-header"><div><h1>設定</h1><p class="muted">競馬データの取得元を設定します。</p></div></header>
+<header class="page-header"><div><h1>設定</h1><p class="muted">競馬データの取得元とデータベースを管理します。</p></div></header>
 <div class="notice" th:if="${settingsNotice!=null}" th:classappend="${settingsError}?'annual-error':''" th:text="${settingsNotice}" role="status"></div>
 <section class="panel settings-panel" th:unless="${unlocked}">
     <h2>管理者設定</h2>
@@ -59,6 +59,12 @@
         <form method="post" th:action="@{/settings/reset}"><input type="hidden" name="csrf" th:value="${csrfToken}"><button class="button secondary" type="submit">初期設定に戻す</button></form>
         <form method="post" th:action="@{/settings/lock}"><input type="hidden" name="csrf" th:value="${csrfToken}"><button class="button secondary" type="submit">設定画面をロック</button></form>
     </div>
+</section>
+<section class="panel settings-panel settings-danger" th:if="${unlocked}">
+    <h2>データベース管理</h2>
+    <p>DB内の全ユーザーテーブルのデータと集計結果を削除します。取得済みデータ・進捗・保存済み設定が失われます。テーブル構造は保持します。</p>
+    <p class="muted">実行前にバックアップを取得してください。</p>
+    <a class="button danger" th:href="@{/settings/database-reset}">一括データ初期化</a>
 </section>
 <section class="panel settings-panel"><h2>取得元の指定方法</h2>
     <p>初期設定はJRA公式公開情報です。網羅的なデータが必要な場合は、許諾済みのAPIまたは自分で用意したデータ連携用APIを設定してください。</p>

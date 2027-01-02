@@ -26,11 +26,11 @@ public class JockeyListRepository {
     private static final String FROM = """
         FROM (
           SELECT region,name,starts,wins,disqualifications,win_rate,expectation,total_score,scored_runs,first_race_date,last_race_date,preferred_distances
-          FROM racing_app.jockey_list_stats_v6
+          FROM racing_app.jockey_list_stats_v7
           UNION ALL
           SELECT p.region,p.jockey_name,0::bigint,0::bigint,0::bigint,NULL::numeric,NULL::numeric,NULL::numeric,0::bigint,NULL::date,NULL::date,NULL::text
           FROM racing_app.jockey_profiles p WHERE NOT EXISTS (
-              SELECT 1 FROM racing_app.jockey_list_stats_v6 s WHERE s.region=p.region AND s.name=p.jockey_name)
+              SELECT 1 FROM racing_app.jockey_list_stats_v7 s WHERE s.region=p.region AND s.name=p.jockey_name)
         ) s LEFT JOIN racing_app.jockey_profiles p
         ON p.region=s.region AND p.jockey_name=s.name
         """;
@@ -45,7 +45,8 @@ public class JockeyListRepository {
         String q=query==null?"":query.strip();
         if(q.length()>100)q=q.substring(0,100);
         LocalDate today=LocalDate.now(SyncJob.JST);
-        Long count=db.queryForObject("SELECT count(*) "+FROM+WHERE,Long.class,includeRetired,today,includeOverseas,q,q);
+        String from=FROM.replace(HorseSnapshotState.JOCKEYS,HorseSnapshotState.jockeyList(HorseSnapshotState.ready(db)));
+        Long count=db.queryForObject("SELECT count(*) "+from+WHERE,Long.class,includeRetired,today,includeOverseas,q,q);
         long total=count==null?0:count;
         long pageCount=Math.max(1,(total+PAGE_SIZE-1)/PAGE_SIZE);
         long page=Math.max(1,Math.min(requestedPage,pageCount));
@@ -62,7 +63,7 @@ public class JockeyListRepository {
                    WHEN p.retired IS FALSE THEN greatest(s.last_race_date,CAST(? AS date))
                    ELSE s.last_race_date END AS career_end,
               p.debut_date IS NOT NULL AS debut_known
-            """+FROM+WHERE+" ORDER BY "+order+" LIMIT ? OFFSET ?",
+            """+from+WHERE+" ORDER BY "+order+" LIMIT ? OFFSET ?",
             today,today,today,today,today,includeRetired,today,includeOverseas,q,q,PAGE_SIZE,offset);
         for(var row:rows){
             if(row.get("career_start")==null||row.get("career_end")==null){row.put("career_years",null);continue;}
@@ -72,5 +73,5 @@ public class JockeyListRepository {
         }
         return new Page(rows,total,page,pageCount,total==0?0:offset+1,offset+rows.size());
     }
-    public void refresh(){db.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY racing_app.jockey_list_stats_v6");}
+    public void refresh(){HorseSnapshotState.refresh(db,HorseSnapshotState.JOCKEYS);}
 }

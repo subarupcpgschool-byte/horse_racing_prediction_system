@@ -74,7 +74,7 @@ public class NarImportService {
         try(ResultSet rs=s.executeQuery("SELECT pg_try_advisory_lock("+SyncJob.LOCK_KEY+")")){return rs.next()&&rs.getBoolean(1);}
     }
     private void refresh(){
-        horses.refresh();jockeys.refresh();db.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY racing_app.race_start_history_v6");
+        horses.refresh();
     }
     private static final class Progress {
         int races, odds, failed, skipped, failureLogErrors;

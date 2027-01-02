@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('競走馬の出走履歴')}"></head>
+<body><aside th:replace="~{layout :: sidebar('horses')}"></aside><main>
+<a class="button secondary" th:href="@{/horses}">競走馬一覧へ</a>
+<section class="panel" th:fragment="content">
+    <header class="race-detail-header">
+        <h1 th:text="${horse.name}"></h1>
+        <p class="muted"><span th:text="${horse.sex==null?'性別不明':horse.sex=='牡'?'牡（オス）':horse.sex=='牝'?'牝（メス）':'セン（去勢）'}"></span>
+            <span th:if="${horse.birth_year!=null}" th:text="| / ${horse.birth_year}年生|"></span>
+            <span th:if="${horse.alias_count>1}" th:text="| / ${horse.alias_count}件の登録を統合|"></span></p>
+        <p th:text="|出走 ${horse.starts}回 / 勝利 ${horse.wins}回|"></p>
+    </header>
+    <div class="empty" th:if="${runs.isEmpty()}">確認済みの出走履歴がありません。</div>
+    <div class="tablewrap" th:unless="${runs.isEmpty()}">
+        <table class="horse-table"><thead><tr><th>開催日</th><th>競馬場・レース</th><th>距離</th><th>馬番</th><th>騎手</th><th>順位</th><th>タイム</th><th>馬体重</th><th>単勝オッズ</th><th>得点</th></tr></thead>
+        <tbody><tr th:each="r:${runs}">
+            <td th:text="${r.race_date}"></td>
+            <td><span th:text="|${r.racecourse?:'—'} ${r.race_number?:'—'}R|"></span><small class="subtext" th:text="${r.race_name?:'名称未登録'}"></small><small class="subtext" th:text="${r.region=='NAR' or r.region=='BANEI'?'地方競馬':r.region=='OVERSEAS'?'海外競馬':r.region=='DOMESTIC'?'国内競馬':'不明'}"></small></td>
+            <td th:text="${r.distance_m==null?'—':r.distance_m+'m'}"></td><td th:text="${r.horse_number?:'—'}"></td>
+            <td th:text="${r.jockey?:'—'}"></td>
+            <td th:text="${r.outcome=='DQ'?'失格':r.outcome=='NONFINISH'?'競走中止等':r.finish_rank}"></td>
+            <td th:text="${r.race_time?:'—'}"></td><td th:text="${r.body_weight==null?'—':#numbers.formatDecimal(r.body_weight,1,0)+' kg'}"></td>
+            <td th:text="${r.odds?:'—'}"></td><td th:text="${r.race_score==null?'—':r.race_score}"></td>
+        </tr></tbody></table>
+    </div>
+    <p class="muted footnote">確認済みの実出走を開催日の新しい順に表示します。未収録項目は — で表示します。</p>
+<p class="muted footnote" th:unless="${identityReady}">統合未完了のため、従来IDの出走履歴を表示しています。</p>
+</section>
+</main></body></html>

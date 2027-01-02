@@ -30,6 +30,22 @@ public class AnnualScheduleController {
 
         return "redirect:/";
     }
+    @PostMapping("/sync/jra/range")
+    String range(@RequestParam(name="fromYear") int fromYear,@RequestParam(name="throughYear") int throughYear,RedirectAttributes redirect){
+        var result=annual.startRange(fromYear,throughYear);
+        String message=switch(result){
+            case STARTED -> fromYear+"〜"+throughYear+"年のJRAレース詳細取得を開始しました。180リクエストごとに5秒待機し自動再開します。";
+            case BUSY -> "ほかの更新処理が実行中です。完了後に再実行してください。";
+            case NOT_CONFIGURED -> "JRA公式の取得元を設定してください。";
+            case INVALID_YEAR, INVALID_PERIOD -> "開始年・終了年を対象範囲内で指定してください。";
+            case FAILED -> "複数年取得を開始できませんでした。DB接続・実行ログをご確認ください。";
+        };
+        redirect.addFlashAttribute("annualNotice",message);
+        redirect.addFlashAttribute("annualNoticeError",result!=AnnualScheduleService.Start.STARTED);
+        redirect.addAttribute("rangeFromYear",fromYear);
+        redirect.addAttribute("rangeThroughYear",throughYear);
+        return "redirect:/";
+    }
     @PostMapping("/sync/jra/recent")
     String recent(RedirectAttributes redirect){
         var result=annual.startRecent();

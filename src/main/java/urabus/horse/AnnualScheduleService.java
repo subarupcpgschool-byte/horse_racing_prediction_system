@@ -44,6 +44,7 @@ public class AnnualScheduleService {
         return settings.current().configured();
     }
     static boolean validYear(int year,int currentYear){return year>=FIRST_YEAR && year<=currentYear+1;}
+    static boolean validRange(int fromYear,int throughYear,int currentYear){return fromYear>=FIRST_YEAR&&fromYear<=throughYear&&throughYear<=currentYear;}
     static boolean validPeriod(int fromMonth,int toMonth){return fromMonth>=1&&toMonth<=12&&fromMonth<=toMonth;}
     static Feed.Race[] racesForMonth(Feed.Race[] races,YearMonth period){
         return Arrays.stream(races).filter(r->{
@@ -54,11 +55,16 @@ public class AnnualScheduleService {
 
     public Start startRecent(){
         if(!"jra".equals(settings.current().mode()))return Start.NOT_CONFIGURED;
-        return startInternal(LocalDate.now(SyncJob.JST).getYear(),1,12,true);
+        return startInternal(LocalDate.now(SyncJob.JST).getYear(),1,12,true,null);
     }
     public Start start(int year){return start(year,1,12);}
-    public Start start(int year,int fromMonth,int toMonth){return startInternal(year,fromMonth,toMonth,false);}
-    private Start startInternal(int year,int fromMonth,int toMonth,boolean recent){
+    public Start start(int year,int fromMonth,int toMonth){return startInternal(year,fromMonth,toMonth,false,null);}
+    public Start startRange(int fromYear,int throughYear){
+        if(!validRange(fromYear,throughYear,LocalDate.now(SyncJob.JST).getYear()))return Start.INVALID_YEAR;
+        if(!"jra".equals(settings.current().mode()))return Start.NOT_CONFIGURED;
+        return startInternal(fromYear,1,12,false,throughYear);
+    }
+    private Start startInternal(int year,int fromMonth,int toMonth,boolean recent,Integer rangeEnd){
         if(!validYear(year,LocalDate.now(SyncJob.JST).getYear()))return Start.INVALID_YEAR;
         if(!validPeriod(fromMonth,toMonth))return Start.INVALID_PERIOD;
         if(!feedConfigured())return Start.NOT_CONFIGURED;
@@ -74,14 +80,14 @@ public class AnnualScheduleService {
                 rs.next();locked=rs.getBoolean(1);
             }
             if(!locked)return Start.BUSY;
-            if(!feedConfigured()||(recent&&!"jra".equals(settings.current().mode())))return Start.NOT_CONFIGURED;
+            if(!feedConfigured()||((recent||rangeEnd!=null)&&!"jra".equals(settings.current().mode())))return Start.NOT_CONFIGURED;
             db.update("UPDATE racing_app.sync_runs SET status='FAILED',finished_at=now(),message='前回の年間取得が中断されました' WHERE provider=? AND task=? AND status='RUNNING'",cfg.provider(),TASK);
             id=db.queryForObject("INSERT INTO racing_app.sync_runs(provider,task,status,message) VALUES (?,?,'RUNNING',?) RETURNING id",
-                Long.class,cfg.provider(),TASK,recent?"JRA直近詳細を取得中":year+"年"+fromMonth+"〜"+toMonth+"月：取得準備中");
+                Long.class,cfg.provider(),TASK,recent?"JRA直近詳細を取得中":rangeEnd!=null?year+"〜"+rangeEnd+"年：取得準備中":year+"年"+fromMonth+"〜"+toMonth+"月：取得準備中");
             if(id==null)throw new IllegalStateException("実行履歴の作成失敗");
             final long runId=id;
             final Connection connection=lockConnection;
-            executor.execute(()->runLocked(year,fromMonth,toMonth,runId,connection,recent));
+            executor.execute(()->runLocked(year,fromMonth,toMonth,runId,connection,recent,rangeEnd));
             handedOff=true;
             return Start.STARTED;
         }catch(Exception e){
@@ -97,13 +103,31 @@ public class AnnualScheduleService {
         }
     }
 
-    private void runLocked(int year,int fromMonth,int toMonth,long id,Connection connection,boolean recent){
+    private void runLocked(int year,int fromMonth,int toMonth,long id,Connection connection,boolean recent,Integer rangeEnd){
         int total=0, succeeded=0;
-        final String periodLabel=year+"年"+fromMonth+"〜"+toMonth+"月";
+        final String periodLabel=rangeEnd==null?year+"年"+fromMonth+"〜"+toMonth+"月":year+"〜"+rangeEnd+"年";
         final int monthCount=toMonth-fromMonth+1;
         final boolean wholeYear=fromMonth==1&&toMonth==12;
         var failures=new ArrayList<Integer>();
         try{
+            if(rangeEnd!=null){
+                var report=web.rangeResults(year,rangeEnd,LocalDate.now(SyncJob.JST),(saved,months,target,message)->db.update(
+                    "UPDATE racing_app.sync_runs SET records=?,message=? WHERE id=?",saved,
+                    periodLabel+"： "+months+"/"+target+"か月確認済み、今回の詳細 "+saved+"件： "+message,id));
+                total=report.saved();
+                int errors=report.errors();
+                if(total>0){
+                    db.update("UPDATE racing_app.sync_runs SET records=?,message=? WHERE id=?",total,
+                        periodLabel+"：レース取得終了。馬・騎手・レースの集計更新中（"+total+"件）",id);
+                    try{horseList.refresh();}
+                    catch(Exception e){errors++;log.warn("Range JRA statistics failed: {}",e.getMessage());}
+                }
+                String status=report.paused()?"PAUSED":errors>0||report.months()<report.targetMonths()
+                    ?(total==0&&report.months()==0?"FAILED":"PARTIAL"):"SUCCESS";
+                finishSafely(id,status,total,periodLabel+"： "+report.months()+"/"+report.targetMonths()+"か月確認済み、今回の詳細 "
+                    +total+"件、失敗 "+errors+"件。"+report.note());
+                return;
+            }
             if(recent){
                 var today=LocalDate.now(SyncJob.JST);
                 int errors=0;
@@ -114,7 +138,7 @@ public class AnnualScheduleService {
                 catch(Exception e){errors++;log.warn("JRA entries failed: {}",e.getMessage());}
                 try{total+=web.upcoming(today.plusDays(1),today.plusDays(1),true);}
                 catch(Exception e){errors++;log.warn("JRA odds failed: {}",e.getMessage());}
-                try{horseList.refresh();jockeyList.refresh();db.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY racing_app.race_start_history_v6");}
+                try{horseList.refresh();}
                 catch(Exception e){errors++;log.warn("JRA statistics failed: {}",e.getMessage());}
                 finishSafely(id,errors==0?(total==0?"NO_DATA":"SUCCESS"):(total==0?"FAILED":"PARTIAL"),total,
                     "JRA直近詳細：成功処理の件数 "+total+"、失敗処理 "+errors+"（部分保存済みの可能性あり）");
@@ -152,7 +176,7 @@ public class AnnualScheduleService {
                 }
                 total+=upcomingCount;
                 if(report.saved()>0||upcomingCount>0){
-                    try{horseList.refresh();jockeyList.refresh();db.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY racing_app.race_start_history_v6");}
+                    try{horseList.refresh();}
                     catch(Exception e){errors++;log.warn("Annual JRA statistics failed: {}",e.getMessage());}
                 }
                 String message=periodLabel+"："+calendarMessage+"、過去レース "+report.months()+"/"+report.targetMonths()+"か月確認済み、今回の詳細 "+report.saved()+"件、公開済み出馬・オッズ処理 "+upcomingCount+"件、失敗 "+errors+"件。"+report.note();
@@ -187,7 +211,7 @@ public class AnnualScheduleService {
             finishSafely(id,status,total,message);
         }catch(Exception e){
             log.warn("Annual schedule interrupted: {}",e.getClass().getSimpleName());
-            finishSafely(id,"FAILED",total,year+"年：処理中断（完了済み "+total+"件）");
+            finishSafely(id,"FAILED",total,periodLabel+"：処理中断（完了済み "+total+"件）");
         }finally{
             release(connection,true);
             running.set(false);

@@ -76,7 +76,7 @@
 
   function sortRows(button) {
     const key = button.dataset.sort;
-    if (!['number','score','finish','speed','prediction','odds'].includes(key)) return;
+    if (!['number','score','finish','speed','averageSpeed','prediction','odds'].includes(key)) return;
     const table = button.closest('[data-race-sort-table]');
     const header = button.closest('th');
     const direction = header.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';

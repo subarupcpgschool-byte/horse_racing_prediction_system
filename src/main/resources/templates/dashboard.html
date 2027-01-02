@@ -24,8 +24,19 @@
         </select>
         <button type="submit" id="annual-start" th:disabled="${annualRunning or !annualConfigured}">指定期間を取得・更新</button>
     </form>
+    <div th:if="${jraMode}" class="monthly-coverage">
+        <h3>JRA過去レース詳細・複数年取得</h3>
+        <form class="annual-form" id="jra-range-form" method="post" th:action="@{/sync/jra/range}">
+            <label for="jra-range-from">開始年</label>
+            <input id="jra-range-from" name="fromYear" type="number" th:min="${annualMinYear}" th:max="${rangeMaxYear}" th:value="${rangeFromYear}" required>
+            <label for="jra-range-through">終了年</label>
+            <input id="jra-range-through" name="throughYear" type="number" th:min="${annualMinYear}" th:max="${rangeMaxYear}" th:value="${rangeThroughYear}" required>
+            <button id="jra-range-start" type="submit" th:disabled="${annualRunning or !annualConfigured}">複数年を連続取得・再開</button>
+        </form>
+        <p class="muted">初期値は2020〜2026年。完了済みの年・月・レースを飛ばして取得します。180リクエストごとに5秒待機して自動再開します。現在の開催日・レース・通信件数を下の進捗欄に表示します。通信異常やアクセス制限時は中断します。取得済みレースの再取得は上の年・月指定を使用してください。</p>
+    </div>
     <form th:if="${jraMode}" method="post" th:action="@{/sync/jra/recent}" class="annual-form">
-        <button type="submit" th:disabled="${annualRunning}">JRA直近詳細を取得・更新</button>
+        <button id="jra-recent-start" type="submit" th:disabled="${annualRunning}">JRA直近詳細を取得・更新</button>
     </form>
     <p class="muted" th:if="${jraMode}">直近最大14日間の結果、公開済み出馬表、翌日単勝オッズ、若手・引退騎手一覧を取り込みます。</p>
     <p class="muted" th:unless="${annualConfigured}">外部取得元が未設定です。<a th:href="@{/settings}">設定画面で取得元を指定</a>してください。</p>
@@ -58,7 +69,7 @@
 </dl>
 <div class="job" th:each="t:${dailyTasks}" th:with="j=${jobsByTask[t]}">
     <div>
-        <b th:text="${t=='JRA_JOCKEYS'?'JRA若手・引退騎手':t=='JRA_RESULTS'?'JRAレース結果・出走馬':t=='JRA_ENTRIES'?'JRA出馬表・開催情報':t=='JRA_ODDS'?'JRA翌日単勝オッズ':t=='JRA_CALENDAR'?'JRA公式開催・重賞カレンダー':t=='JRA_NEXT_YEAR'?'翌年JRA公式カレンダー（12月）':t=='HORSES'?'馬マスタ':t=='SCHEDULE'?'開催・出馬情報':t=='RESULTS'?'レース結果':t=='TOMORROW_ODDS'?'翌日オッズ':t=='HORSE_STATS'?'競走馬集計':t=='JOCKEY_STATS'?'騎手集計':'レース履歴集計'}"></b>
+        <b th:text="${t=='JRA_JOCKEYS'?'JRA若手・引退騎手':t=='JRA_RESULTS'?'JRAレース結果・出走馬':t=='JRA_ENTRIES'?'JRA出馬表・開催情報':t=='JRA_ODDS'?'JRA翌日単勝オッズ':t=='JRA_CALENDAR'?'JRA公式開催・重賞カレンダー':t=='JRA_NEXT_YEAR'?'翌年JRA公式カレンダー（12月）':t=='HORSES'?'馬マスタ':t=='SCHEDULE'?'開催・出馬情報':t=='RESULTS'?'レース結果':t=='TOMORROW_ODDS'?'翌日オッズ':t=='HORSE_STATS'?'競走馬・騎手・履歴集計':t=='JOCKEY_STATS'?'騎手集計':'レース履歴集計'}"></b>
         <div th:if="${j!=null}">
             <small th:text="|${j.status} ・ ${j.records}件|"></small>
             <small th:text="|最終実行: ${j.started_jst}|"></small>

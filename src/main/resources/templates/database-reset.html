@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('データベース初期化の確認')}"></head>
+<body><aside th:replace="~{layout :: sidebar('settings')}"></aside><main>
+<header class="page-header"><div><h1>一括データ初期化</h1><p class="muted">削除対象を確認してから実行してください。</p></div></header>
+<section class="panel settings-panel settings-danger">
+    <div class="notice annual-error" role="alert"><strong>この操作は元に戻せません。</strong><p>競走馬・騎手・開催レース・出走記録・オッズ・取得進捗・保存済み取得元設定など、対象DBの全ユーザーテーブルのデータを削除します。</p></div>
+    <dl class="reset-summary"><dt>対象データベース</dt><dd th:text="${plan.database()}"></dd><dt>対象テーブル</dt><dd th:text="|${plan.tables().size()} 件|"></dd><dt>対象集計ビュー</dt><dd th:text="|${plan.views().size()} 件|"></dd></dl>
+    <details open><summary>削除対象テーブル</summary>
+        <ul class="reset-relation-list"><li th:each="t : ${plan.tables()}" th:text="${t.display()}"></li></ul>
+        <p class="muted" th:if="${plan.tables().isEmpty()}">対象なし</p>
+    </details>
+    <details><summary>初期化対象の集計ビュー</summary>
+        <ul class="reset-relation-list"><li th:each="v : ${plan.views()}" th:text="${v.display()}"></li></ul>
+    </details>
+    <p class="muted">システム・拡張機能管理テーブルおよび外部テーブルは対象外です。パーティションは親テーブルに含まれます。テーブル・インデックス・制約は保持し、所有する採番シーケンスを初期値へ戻します。現在の画面用集計は空の状態に再作成し、旧・独自集計ビューは未集計状態にします。</p>
+    <p class="muted">定期処理が有効な場合は次回実行からデータが再登録されます。必要なバックアップは事前にDB管理ツールで取得してください。</p>
+    <form class="settings-form reset-form" method="post" th:action="@{/settings/database-reset}">
+        <input type="hidden" name="csrf" th:value="${csrfToken}">
+        <input type="hidden" name="nonce" th:value="${resetNonce}">
+        <label for="reset-phrase">確認のため「全データ初期化」と入力してください。</label>
+        <input id="reset-phrase" name="phrase" type="text" required maxlength="30" autocomplete="off" spellcheck="false">
+        <label for="reset-password">管理者パスワード</label>
+        <input id="reset-password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+        <label class="reset-check"><input name="acknowledge" type="checkbox" value="true" required> データが削除され、元に戻せないことを理解しました。</label>
+        <div><button class="button danger" type="submit" th:disabled="${plan.tables().isEmpty() and plan.views().isEmpty()}">全データを初期化する</button> <a class="button secondary" th:href="@{/settings}">キャンセル</a></div>
+    </form>
+</section>
+</main></body></html>

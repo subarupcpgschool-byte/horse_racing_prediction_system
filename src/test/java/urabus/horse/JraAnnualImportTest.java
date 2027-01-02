@@ -151,6 +151,75 @@ class JraAnnualImportTest {
         assertEquals(5,result.saved());assertEquals(5,result.months());assertEquals(6,result.targetMonths());
         assertEquals(1,result.errors());assertFalse(result.paused());
     }
+    @Test void multiYearRangeSkipsCompletedYearsAndResumesInCurrentYear()throws Exception{
+        var client=new FixtureClient();
+        var store=new MemoryStore(){
+            @Override AnnualProgress annualProgressForRange(int year){
+                return new AnnualProgress(generation,year<2026?4095:mask);
+            }
+        };
+        var service=new JraWebService(client,store);
+        var first=service.rangeResults(2020,2026,TODAY,(n,m,t,note)->{});
+        assertTrue(first.paused());assertEquals(73,first.targetMonths());assertEquals(72,first.months());assertEquals(1,first.saved());
+        client.fetched.clear();
+        var second=service.rangeResults(2020,2026,TODAY,(n,m,t,note)->{});
+        assertFalse(second.paused());assertEquals(73,second.months());assertEquals(1,second.saved());assertFalse(client.fetched.contains(FIRST));
+        client.fetched.clear();
+        var complete=service.rangeResults(2020,2026,TODAY,(n,m,t,note)->{});
+        assertEquals(73,complete.months());assertEquals(0,complete.saved());assertTrue(client.fetched.isEmpty());
+    }
+    @Test void rangeAutomaticallyContinuesAcrossYearsUsingSameSession()throws Exception{
+        var masks=new HashMap<Integer,Integer>();
+        masks.put(2025,2047);masks.put(2026,0);
+        var generations=Map.of(2025,UUID.randomUUID(),2026,UUID.randomUUID());
+        var checked=new HashSet<String>();
+        var store=new JraWebStore(null,null,null){
+            @Override AnnualProgress annualProgressForRange(int year){return new AnnualProgress(generations.get(year),masks.get(year));}
+            @Override boolean annualChecked(UUID g,String token){return checked.contains(token);}
+            @Override void annualCheckedSave(UUID g,String token){checked.add(token);}
+            @Override void annualMonthDone(int year,UUID g,int month){masks.put(year,masks.get(year)|(1<<(month-1)));}
+            @Override public int save(JraWebParser.Bundle result,JraWebParser.Bundle odds,String token){return 1;}
+        };
+        var sessions=new int[]{0};var fetched=new ArrayList<String>();var waits=new ArrayList<Long>();var notes=new ArrayList<String>();
+        var client=new JraWebClient(){
+            @Override Session session(){sessions[0]++;return new Session(5){
+                @Override void sleep(long millis){if(millis==COOLDOWN_MS)waits.add(millis);}
+                @Override Document fetch(Link link)throws IOException{
+                    fetched.add(link.code());
+                    if(link.equals(ARCHIVE))return Jsoup.parse("""
+                        <title>過去レース結果検索 JRA</title>
+                        <select id="kaisaiY_list"><option selected value="2026">2026</option></select>
+                        <select id="kaisaiM_list"><option selected value="01">1</option></select>
+                        <a onclick="doAction('/JRADB/accessS.html','pw01srl10062026010120260105/CC')">1回中山1日</a>
+                        <script>var yearMonth="202601"; var a='pw01skl00';var b='pw01skl10'; objParam["2512"]="AA";</script>
+                        """);
+                    if(link.code().contains("skl")) return Jsoup.parse("""
+                        <title>過去レース結果検索 JRA</title>
+                        <select id="kaisaiY_list"><option selected value="2025">2025</option></select>
+                        <select id="kaisaiM_list"><option selected value="12">12</option></select>
+                        <a onclick="doAction('/JRADB/accessS.html','pw01srl10062025120120251205/CC')">1回中山1日</a>
+                        """);
+                    LocalDate date=JraWebClient.date(link).orElseThrow();
+                    if(link.code().contains("srl"))return Jsoup.parse("<div id='race_list'><a href='/JRADB/accessS.html?CNAME=pw01sde10062026010101"+date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)+"/AA'>1R</a></div>");
+                    var header=JraWebParserTest.HEADER.replace("2026年12月27日",date.getYear()+"年"+date.getMonthValue()+"月"+date.getDayOfMonth()+"日").replace("11レース","1レース");
+                    return Jsoup.parse("<div id='race_result'>"+header+"<table><thead><tr><th class='place'>着順</th></tr></thead><tbody><tr><td class='place'>1</td>"+
+                        JraWebParserTest.ROW+"<td class='time'>2:33.0</td><td class='odds_tan'>4.0</td></tr></tbody></table></div>");
+                }
+            };}
+        };
+        var service=new JraWebService(client,store);
+        var first=service.rangeResults(2025,2026,TODAY,(n,m,t,note)->notes.add(note));
+        assertFalse(first.paused());assertFalse(first.halted());
+        assertEquals(13,first.months());assertEquals(13,first.targetMonths());assertEquals(1,sessions[0]);
+        assertEquals(2,first.saved());assertEquals(7,fetched.size());assertEquals(List.of(5000L),waits);
+        assertTrue(notes.stream().anyMatch(n->n.contains("5秒待機中")));
+        assertTrue(notes.stream().anyMatch(n->n.contains("待機終了")));
+        assertTrue(notes.stream().anyMatch(n->n.contains("2025-12-05")&&n.contains("1R")));
+        assertTrue(notes.stream().anyMatch(n->n.contains("2026-01-05")&&n.contains("1R")));
+        fetched.clear();
+        var next=service.rangeResults(2025,2026,TODAY,(n,m,t,note)->{});
+        assertFalse(next.paused());assertEquals(13,next.months());assertEquals(0,next.saved());assertTrue(fetched.isEmpty());
+    }
     @Test void futureYearDoesNotRequestHistoricalResults()throws Exception{
         var client=new FixtureClient();
         var result=new JraWebService(client,new MemoryStore()).annualResults(2027,TODAY,(n,m,t,s)->{});

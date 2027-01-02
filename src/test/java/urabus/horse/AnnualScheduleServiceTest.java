@@ -15,6 +15,12 @@ class AnnualScheduleServiceTest {
         assertFalse(AnnualScheduleService.validYear(2028,2026));
         assertFalse(AnnualScheduleService.validYear(1987,2026));
     }
+    @Test void multipleYearRangeOnlyIncludesPastAndCurrentYears(){
+        assertTrue(AnnualScheduleService.validRange(2020,2026,2026));
+        assertFalse(AnnualScheduleService.validRange(2026,2020,2026));
+        assertFalse(AnnualScheduleService.validRange(2020,2027,2026));
+        assertFalse(AnnualScheduleService.validRange(1987,2020,2026));
+    }
     @Test void periodValidation(){
         assertTrue(AnnualScheduleService.validPeriod(6,11));
         assertTrue(AnnualScheduleService.validPeriod(6,6));
